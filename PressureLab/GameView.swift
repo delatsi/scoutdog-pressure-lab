@@ -30,7 +30,7 @@ struct GameView: View {
     private var playing: some View {
         GeometryReader { space in
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 14) {
                     switch game.step {
                     case .calm: calm(space.size.height)
                     case .calmDone: calmDone
@@ -61,9 +61,13 @@ struct GameView: View {
             Button("Try again") { game.start() }.buttonStyle(BigButton())
             Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
         } else {
-            Text("Face the phone, stay still and breathe normally.").font(.title3)
-            CameraPanel(game: game, pace: .unknown, height: min(300, height * 0.36))
-            Text("\(max(0, Game.calmSeconds - Int(game.elapsed))) seconds left").font(.title2.bold()).monospacedDigit()
+            Text("Fit your head and shoulders to the outline, then stay still.").font(.title3)
+            CameraPanel(game: game, pace: .unknown, height: min(460, height * 0.54))
+            Text(game.hasLinedUp ? "\(max(0, Game.calmSeconds - Int(game.elapsed))) seconds left" : "Starts when you're lined up")
+                .font(.title2.bold()).monospacedDigit()
+            if !game.hasLinedUp, game.waited >= Game.skipSeconds {
+                Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
+            }
         }
         Button("Cancel") { game.goHome() }.padding(8)
     }
@@ -86,12 +90,10 @@ struct GameView: View {
                 .foregroundStyle(last.made ? Look.calm : Look.hot)
         }
         stakes
-        CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: min(300, height * 0.36))
+        CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: min(460, height * 0.54))
         if !game.isMeasuring {
             if let problem = game.meter.problem { Text(problem) }
             Button("Read my pulse") { game.readPulse() }.buttonStyle(BigButton())
-        } else {
-            Text("Face the phone and stay still before you putt.").font(.title3)
         }
         if game.canSkip {
             Button("Putt without a reading") { game.skipReading() }
@@ -168,29 +170,29 @@ struct GameView: View {
     #endif
 }
 
-/// What the camera sees, with the pulse over it.
+/// The camera with its outline, and the pulse under it.
 struct CameraPanel: View {
     let game: Game
     let pace: Pace
     let height: CGFloat
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Look.panel
-            if game.isLive, let image = game.meter.sdk.imageOutput {
-                Image(uiImage: image).resizable().scaledToFit().accessibilityHidden(true)
-            }
-            VStack(spacing: 2) {
-                Text(pulse).font(.system(size: 72, weight: .bold, design: .rounded)).monospacedDigit()
+        VStack(spacing: 6) {
+            FramedCamera(meter: game.meter, isOn: game.isLive)
+            HStack(spacing: 14) {
+                Text(pulse).font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Look.color(pace))
-                Text(game.isMeasuring ? game.isLive ? game.meter.hint : "Getting ready" : "Camera off").font(.headline)
+                Text(status).font(.headline).multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity)
-            .padding(8)
-            .background(.black.opacity(0.55))
+            .frame(minHeight: 64)
         }
         .frame(height: height)
-        .clipShape(.rect(cornerRadius: 18))
+    }
+
+    private var status: String {
+        guard game.isMeasuring else { return "Camera off" }
+        guard game.isLive else { return "Getting ready" }
+        return game.meter.hint
     }
 
     /// Only readings good enough to use.

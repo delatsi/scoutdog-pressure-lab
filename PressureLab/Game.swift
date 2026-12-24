@@ -36,8 +36,10 @@ final class Game {
 
     init() { reload() }
 
-    var canSkip: Bool { step == .reading && (!isMeasuring || elapsed >= Self.skipSeconds) }
+    var canSkip: Bool { step == .reading && (!isMeasuring || waited >= Self.skipSeconds) }
     var elapsed: Double { isLive ? meter.elapsed : 0 }
+    var waited: Double { isLive ? meter.waited : 0 }
+    var hasLinedUp: Bool { isLive && meter.hasLinedUp }
     var livePulse: PulseReading? { isLive ? meter.latest : nil }
 
     // MARK: Playing
@@ -57,6 +59,7 @@ final class Game {
 
     func playWithoutCalm() {
         round = Round(date: .now, calmBPM: nil)
+        calmFailed = false
         readPulse()
     }
 

@@ -48,26 +48,19 @@ struct PulseTestView: View {
     }
 
     private var preview: some View {
-        ZStack(alignment: .bottom) {
-            Color.black
-            if test.isRunning, let image = test.meter.sdk.imageOutput {
-                Image(uiImage: image).resizable().scaledToFit()
-            }
-            // Big enough to read from standing height.
-            VStack(spacing: 2) {
+        VStack(spacing: 6) {
+            FramedCamera(meter: test.meter, isOn: test.isRunning, showsOutline: position == .facing)
+            HStack(spacing: 14) {
                 Text(pulseText)
-                    .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(test.meter.latest?.isUsable == true ? .green : .white)
+                    .font(.system(size: 56, weight: .bold, design: .rounded))
+                    .foregroundStyle(test.meter.latest?.isUsable == true ? Look.calm : Look.cream)
                     .monospacedDigit()
-                Text(statusText).font(.headline).multilineTextAlignment(.center)
+                Text(statusText).font(.headline)
             }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(8)
-            .background(.black.opacity(0.55))
+            .frame(minHeight: 64)
         }
-        .frame(height: 320)
-        .clipShape(.rect(cornerRadius: 12))
+        .frame(maxWidth: .infinity)
+        .frame(height: 400)
     }
 
     private var pulseText: String {
@@ -77,6 +70,7 @@ struct PulseTestView: View {
 
     private var statusText: String {
         guard test.isRunning else { return "Ready" }
+        guard test.meter.hasLinedUp else { return test.meter.hint }
         let left = max(0, PulseTest.seconds - Int(test.meter.elapsed))
         return "\(left) s left. \(test.meter.hint)"
     }

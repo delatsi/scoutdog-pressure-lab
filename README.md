@@ -15,7 +15,9 @@ see whether you putt better calm or elevated. The rules are in
 2. `cp Secrets.example.xcconfig Secrets.xcconfig` and put the key in it. Git ignores that file.
 3. Open `PressureLab.xcodeproj` in Xcode, choose your own signing team, and run on an iPhone with iOS 17 or later.
 
-Stand the phone at about face height in even light. Stay still while it reads.
+Stand the phone at about face height in even light, about arm's length away. Fit
+your head and shoulders to the outline; it turns green when the SDK is happy
+with your position, and the timer starts then. Stay still while it reads.
 
 The simulator has no camera. To look around there with a made-up pulse, launch
 with `-simulatedPulse 70`. The screen says it is simulated, and none of that

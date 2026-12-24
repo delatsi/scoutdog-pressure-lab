@@ -10,8 +10,14 @@ final class PulseMeter {
 
     let sdk = SmartSpectraSDK.shared
     private(set) var log = PulseLog()
-    /// Seconds since the camera began measuring.
-    private(set) var elapsed = 0.0
+    private var clock = PositionClock()
+    /// Seconds of measuring, from when the golfer lined up.
+    var elapsed: Double { clock.elapsed }
+    /// Seconds since the camera came on.
+    var waited: Double { clock.waited }
+    var hasLinedUp: Bool { clock.hasStarted }
+    /// Presage has nothing to correct right now.
+    private(set) var isPlaced = false
     private(set) var isRunning = false
     private(set) var problem: String?
     /// What the SDK asked for along the way.
@@ -37,7 +43,8 @@ final class PulseMeter {
         #if targetEnvironment(simulator)
         if Simulated.isOn { return "Simulated pulse, not a real one" }
         #endif
-        return sdk.validationStatus?.hint ?? "Getting ready"
+        if isPlaced { return "Good. Stay still." }
+        return "Fit the outline. \(sdk.validationStatus?.hint ?? "")"
     }
 
     /// Measures until `done`, then turns the camera off and clears what the SDK
@@ -45,7 +52,8 @@ final class PulseMeter {
     func measure(until done: (PulseLog, Double) -> Bool) async -> Bool {
         log = PulseLog()
         statuses = StatusTally()
-        elapsed = 0
+        clock = PositionClock()
+        isPlaced = false
         problem = nil
         isRunning = true
         defer { isRunning = false }
@@ -81,8 +89,13 @@ final class PulseMeter {
                 problem = sdk.error?.message ?? "Measuring stopped early."
                 return false
             }
-            elapsed = (ContinuousClock.now - began) / .seconds(1)
             let status = sdk.validationStatus
+            isPlaced = status?.code == .ok
+            // A usable pulse means they are lined up, whatever the status says.
+            clock.tick(
+                at: (ContinuousClock.now - began) / .seconds(1),
+                isPlaced: isPlaced || log.readings.last?.isUsable == true
+            )
             if let status { statuses.add(status.hint, isTrouble: status.code != .ok) }
             let before = log.readings.count
             for pulse in sdk.metrics?.cardio.pulseRate ?? [] where pulse.timestamp > 0 {
@@ -94,7 +107,7 @@ final class PulseMeter {
             #if DEBUG
             // `-logReadings YES` prints to a connected Mac. Nothing is stored.
             if UserDefaults.standard.bool(forKey: "logReadings"), log.readings.count > before, let r = log.readings.last {
-                print("READING t=\(Int(elapsed * 10)) bpm=\(Int(r.bpm)) conf=\(Int(r.confidence)) stable=\(r.stable) status=\(status.map { "\($0.code)" } ?? "none")")
+                print("READING waited=\(Int(waited)) t=\(Int(elapsed)) bpm=\(Int(r.bpm)) conf=\(Int(r.confidence)) stable=\(r.stable) status=\(status.map { "\($0.code)" } ?? "none")")
                 fflush(stdout)
             }
             #endif
@@ -113,8 +126,9 @@ final class PulseMeter {
     private func simulate(until done: (PulseLog, Double) -> Bool) async -> Bool {
         while !done(log, elapsed) {
             guard await pause() else { return false }
-            elapsed += 0.5
-            guard Int(elapsed * 2) % 2 == 0, !Simulated.noReading else { continue }
+            isPlaced = waited > 5
+            clock.tick(at: waited + 0.5, isPlaced: isPlaced)
+            guard hasLinedUp, Int(elapsed * 2) % 2 == 0, !Simulated.noReading else { continue }
             log.add(
                 timestamp: Int64(elapsed * 10), at: elapsed, bpm: Simulated.bpm + .random(in: -1...1),
                 confidence: elapsed > 11 ? 90 : 10, stable: elapsed > 11
