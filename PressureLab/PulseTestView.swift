@@ -7,42 +7,41 @@ struct PulseTestView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    preview
-                    Picker("Position", selection: $position) {
-                        ForEach(Position.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .disabled(test.isRunning)
-                    Text(position.instruction).font(.subheadline)
-                    Button(test.isRunning ? "Cancel" : "Start \(PulseTest.seconds)-second test") {
-                        test.isRunning ? test.cancel() : test.start(position)
-                    }
-                    .font(.headline)
-                    .disabled(PulseTest.apiKey == nil)
-                    if PulseTest.apiKey == nil {
-                        Text("No Presage key. Put it in Secrets.xcconfig and build again.").foregroundStyle(.red)
-                    }
-                    if let problem = test.problem { Text(problem).foregroundStyle(.red) }
-                } footer: {
-                    Text("Starting turns on the front camera to estimate your pulse. The app saves no video and no readings; results go when you close it. For general wellness only, not medical use.")
+        List {
+            Section {
+                preview
+                Picker("Position", selection: $position) {
+                    ForEach(Position.allCases) { Text($0.rawValue).tag($0) }
                 }
-                if !test.runs.isEmpty {
-                    Section("Results") {
-                        ForEach(test.runs) { run in
-                            RunRow(run: run) { test.setWatch($0, for: run.id) }
-                        }
+                .pickerStyle(.segmented)
+                .disabled(test.isRunning)
+                Text(position.instruction).font(.subheadline)
+                Button(test.isRunning ? "Cancel" : "Start \(PulseTest.seconds)-second test") {
+                    test.isRunning ? test.cancel() : test.start(position)
+                }
+                .font(.headline)
+                .disabled(PulseMeter.apiKey == nil)
+                if PulseMeter.apiKey == nil {
+                    Text("No Presage key. Put it in Secrets.xcconfig and build again.").foregroundStyle(.red)
+                }
+                if let problem = test.meter.problem { Text(problem).foregroundStyle(.red) }
+            } footer: {
+                Text("Starting turns on the front camera to estimate your pulse. The app saves no video and no readings; results go when you close it. For general wellness only, not medical use.")
+            }
+            if !test.runs.isEmpty {
+                Section("Results") {
+                    ForEach(test.runs) { run in
+                        RunRow(run: run) { test.setWatch($0, for: run.id) }
                     }
                 }
             }
-            .navigationTitle("Pulse test")
-            .scrollDismissesKeyboard(.interactively)
         }
+        .navigationTitle("Pulse test")
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { test.cancel() }
         }
+        .onDisappear { test.cancel() }
         .onChange(of: test.isRunning) { _, running in
             UIApplication.shared.isIdleTimerDisabled = running
         }
@@ -51,14 +50,14 @@ struct PulseTestView: View {
     private var preview: some View {
         ZStack(alignment: .bottom) {
             Color.black
-            if test.isRunning, let image = test.sdk.imageOutput {
+            if test.isRunning, let image = test.meter.sdk.imageOutput {
                 Image(uiImage: image).resizable().scaledToFit()
             }
             // Big enough to read from standing height.
             VStack(spacing: 2) {
                 Text(pulseText)
                     .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(test.latest?.isUsable == true ? .green : .white)
+                    .foregroundStyle(test.meter.latest?.isUsable == true ? .green : .white)
                     .monospacedDigit()
                 Text(statusText).font(.headline).multilineTextAlignment(.center)
             }
@@ -72,14 +71,14 @@ struct PulseTestView: View {
     }
 
     private var pulseText: String {
-        guard test.isRunning, let latest = test.latest, latest.confidence > 0 else { return "--" }
+        guard test.isRunning, let latest = test.meter.latest, latest.confidence > 0 else { return "--" }
         return "\(Int(latest.bpm.rounded()))"
     }
 
     private var statusText: String {
         guard test.isRunning else { return "Ready" }
-        let left = max(0, PulseTest.seconds - Int(test.elapsed))
-        return "\(left) s left. \(test.sdk.validationStatus?.hint ?? "Getting ready")"
+        let left = max(0, PulseTest.seconds - Int(test.meter.elapsed))
+        return "\(left) s left. \(test.meter.hint)"
     }
 }
 

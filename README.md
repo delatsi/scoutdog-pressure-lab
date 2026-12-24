@@ -3,20 +3,40 @@
 Can you make the same putt when something is on the line? A putting game that
 reads your pulse through the iPhone camera, using the Presage SmartSpectra SDK.
 
-**So far:** a pulse test, to find out where the phone has to be for a steady
-reading at putting distance. The game is not built yet.
+Make 10 putts in a row. Miss one and you're back to zero. Before each putt you
+face the phone, which shows what a miss would cost and how far your pulse is
+above your own calm one. Then you putt, and tap MADE or MISSED. At the end you
+see whether you putt better calm or elevated. The rules are in
+[docs/game-design.md](docs/game-design.md).
 
 ## Run it
 
 1. Get an API key at https://physiology.presagetech.com.
 2. `cp Secrets.example.xcconfig Secrets.xcconfig` and put the key in it. Git ignores that file.
-3. Open `PressureLab.xcodeproj` in Xcode, choose your own signing team, and run on an iPhone with iOS 17 or later. The simulator has no camera.
+3. Open `PressureLab.xcodeproj` in Xcode, choose your own signing team, and run on an iPhone with iOS 17 or later.
+
+Stand the phone at about face height in even light. Stay still while it reads.
+
+The simulator has no camera. To look around there with a made-up pulse, launch
+with `-simulatedPulse 70`. The screen says it is simulated, and none of that
+code is in a phone build.
 
 Logic tests: `cd PressureCore && swift test`
 
+## Where the SDK is used
+
+`PressureLab/PulseMeter.swift` is the only file that talks to SmartSpectra. It
+asks for `.pulseRate`, waits out the 12-second warm-up, and passes on readings.
+`PressureCore` decides which are good enough: stable, at least 40 confidence,
+within the rated 40 to 110 BPM, five in a row. Otherwise the putt says "no
+reading".
+
 ## Consent and data
 
-The camera is off until you tap Start and allow it. The app saves no video and
-no readings: results stay in memory until you close it. The SDK measures on the
-phone and contacts Presage to check the API key; its optional telemetry is
-turned off here. For general wellness and fun only, not medical use.
+- **Consent:** the camera is off until you tap Start and allow it. It comes on for the calm reading and before each putt, and is off while you putt.
+- **Storage:** scores, pulse numbers and your nerves rating are saved in one file on the phone, left out of backups. No video is saved.
+- **Sharing:** the app sends none of it anywhere. The SDK measures on the phone and contacts Presage to check the API key. Its optional telemetry is turned off.
+- **Keeping and deleting:** rounds stay until you delete them, one at a time or all at once from the home screen, or delete the app.
+
+For fun and general wellness only, not medical use. A pulse rises from walking
+and bending as well as nerves, so the app says "elevated" and not "nervous".

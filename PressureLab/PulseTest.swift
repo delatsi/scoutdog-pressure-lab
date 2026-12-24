@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PressureCore
-import SmartSpectra
 
 /// Where the golfer and the phone are, which is what is being tested.
 enum Position: String, CaseIterable, Identifiable {
@@ -32,39 +31,18 @@ struct TestRun: Identifiable {
 final class PulseTest {
     static let seconds = 45
 
-    let sdk = SmartSpectraSDK.shared
+    let meter = PulseMeter.shared
     private(set) var runs: [TestRun] = []
-    private(set) var elapsed = 0.0
     private(set) var isRunning = false
-    private(set) var problem: String?
-    private var log = PulseLog()
     private var work: Task<Void, Never>?
-
-    static var apiKey: String? {
-        let key = Bundle.main.object(forInfoDictionaryKey: "PresageAPIKey") as? String ?? ""
-        return key.isEmpty || key.hasPrefix("paste-") ? nil : key
-    }
-
-    init() {
-        sdk.config.apiKey = Self.apiKey ?? ""
-        sdk.config.cameraPosition = .front
-        sdk.config.requestedMetrics = [.pulseRate]
-        sdk.config.imageOutputEnabled = true
-        // On by default in the SDK; nothing here needs it.
-        sdk.config.enableTelemetry = false
-    }
-
-    var latest: PulseReading? { log.readings.last }
 
     func start(_ position: Position) {
         guard !isRunning else { return }
         isRunning = true
-        problem = nil
-        elapsed = 0
-        log = PulseLog()
         work = Task {
-            await run(position)
-            if sdk.processingStatus != .idle { try? await sdk.stop() }
+            if await meter.measure(until: { $1 >= Double(Self.seconds) }) {
+                runs.insert(TestRun(position: position, result: meter.log.result(seconds: Self.seconds)), at: 0)
+            }
             isRunning = false
         }
     }
@@ -75,46 +53,5 @@ final class PulseTest {
     func setWatch(_ bpm: Double?, for id: TestRun.ID) {
         guard let index = runs.firstIndex(where: { $0.id == id }) else { return }
         runs[index].watchBPM = bpm
-    }
-
-    private func run(_ position: Position) async {
-        do {
-            try await sdk.start()
-        } catch {
-            problem = sdk.error?.message ?? error.localizedDescription
-            return
-        }
-        // Timed from when the camera is measuring, not from the tap.
-        let waiting = ContinuousClock.now
-        while sdk.processingStatus == .starting {
-            if ContinuousClock.now - waiting > .seconds(20) {
-                problem = "The camera did not start. Try again."
-                return
-            }
-            guard await pause() else { return }
-        }
-        let began = ContinuousClock.now
-        while elapsed < Double(Self.seconds) {
-            guard await pause() else { return }
-            if sdk.processingStatus != .running {
-                problem = sdk.error?.message ?? "Measuring stopped early."
-                return
-            }
-            let time = ContinuousClock.now - began
-            elapsed = Double(time.components.seconds) + Double(time.components.attoseconds) / 1e18
-            for pulse in sdk.metrics?.cardio.pulseRate ?? [] where pulse.timestamp > 0 {
-                log.add(
-                    timestamp: pulse.timestamp, at: elapsed, bpm: Double(pulse.value),
-                    confidence: Double(pulse.confidence), stable: pulse.stable
-                )
-            }
-        }
-        runs.insert(TestRun(position: position, result: log.result(seconds: Self.seconds)), at: 0)
-    }
-
-    /// Reports whether the test is still wanted.
-    private func pause() async -> Bool {
-        try? await Task.sleep(for: .milliseconds(100))
-        return !Task.isCancelled
     }
 }

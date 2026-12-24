@@ -1,0 +1,202 @@
+import PressureCore
+import SwiftUI
+
+struct GameView: View {
+    @State private var game = Game()
+    @State private var confirmsEnd = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            switch game.step {
+            case .home: HomeView(game: game)
+            case .summary: RoundSummary(round: game.round, game: game)
+            default: playing
+            }
+        }
+        .tint(Look.calm)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { game.pause() }
+        }
+        .onChange(of: game.step, initial: true) { _, step in
+            // The phone sits on a stand between putts and must not lock.
+            UIApplication.shared.isIdleTimerDisabled = step != .home && step != .summary
+        }
+        #if targetEnvironment(simulator)
+        .task(id: game.step) { await autoplay() }
+        #endif
+    }
+
+    private var playing: some View {
+        GeometryReader { space in
+            ScrollView {
+                VStack(spacing: 18) {
+                    switch game.step {
+                    case .calm: calm(space.size.height)
+                    case .calmDone: calmDone
+                    case .reading: reading(space.size.height)
+                    case .putting(let bpm): putting(bpm)
+                    default: EmptyView()
+                    }
+                    if let problem = game.saveProblem { Text(problem).foregroundStyle(Look.hot) }
+                }
+                .foregroundStyle(Look.cream)
+                .multilineTextAlignment(.center)
+                .padding()
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background(Look.green.ignoresSafeArea())
+    }
+
+    // MARK: Calm reading
+
+    @ViewBuilder private func calm(_ height: CGFloat) -> some View {
+        Text("Find your calm").font(.largeTitle.bold())
+        if game.calmFailed {
+            Text(game.meter.problem ?? "The camera could not get a steady pulse. Try brighter, even light on your face, and stay still.")
+                .font(.title3)
+            Button("Try again") { game.start() }.buttonStyle(BigButton())
+            Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
+        } else {
+            Text("Face the phone, stay still and breathe normally.").font(.title3)
+            CameraPanel(game: game, pace: .unknown, height: min(300, height * 0.36))
+            Text("\(max(0, Game.calmSeconds - Int(game.elapsed))) seconds left").font(.title2.bold()).monospacedDigit()
+        }
+        Button("Cancel") { game.goHome() }.padding(8)
+    }
+
+    @ViewBuilder private var calmDone: some View {
+        Text("Your calm pulse").font(.title2)
+        Text(game.round.describe(game.round.calmBPM).prefix { $0 != "," })
+            .font(.system(size: 120, weight: .heavy, design: .rounded)).foregroundStyle(Look.calm)
+        Text("Make \(Round.target) in a row. Miss one and you start again.").font(.title3)
+        Button("Start putt 1") { game.readPulse() }.buttonStyle(BigButton())
+        Button("Cancel") { game.goHome() }.padding(8)
+    }
+
+    // MARK: Before a putt
+
+    @ViewBuilder private func reading(_ height: CGFloat) -> some View {
+        if let last = game.round.putts.last {
+            Text(last.made ? "MADE IT" : last.stake > 0 ? "MISSED. BACK TO ZERO." : "MISSED. GO AGAIN.")
+                .font(.headline)
+                .foregroundStyle(last.made ? Look.calm : Look.hot)
+        }
+        stakes
+        CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: min(300, height * 0.36))
+        if !game.isMeasuring {
+            if let problem = game.meter.problem { Text(problem) }
+            Button("Read my pulse") { game.readPulse() }.buttonStyle(BigButton())
+        } else {
+            Text("Face the phone and stay still before you putt.").font(.title3)
+        }
+        if game.canSkip {
+            Button("Putt without a reading") { game.skipReading() }
+                .buttonStyle(BigButton(color: Look.cream.opacity(0.85), height: 52))
+        }
+        roundControls
+    }
+
+    // MARK: The putt
+
+    @ViewBuilder private func putting(_ bpm: Double?) -> some View {
+        stakes
+        VStack(spacing: 0) {
+            Text(bpm.map { "\(Int($0.rounded()))" } ?? "--")
+                .font(.system(size: 120, weight: .heavy, design: .rounded))
+                .monospacedDigit()
+            Text(paceText(bpm)).font(.title.bold())
+        }
+        .foregroundStyle(Look.color(game.round.pace(at: bpm)))
+        .accessibilityElement(children: .combine)
+        Text("Go putt. Then tap what happened.").font(.title3)
+        HStack(spacing: 14) {
+            Button("MISSED") { game.record(made: false) }.buttonStyle(BigButton(color: Look.hot, height: 130))
+            Button("MADE") { game.record(made: true) }.buttonStyle(BigButton(color: Look.calm, height: 130))
+        }
+        roundControls
+    }
+
+    private func paceText(_ bpm: Double?) -> String {
+        guard bpm != nil else { return "No reading" }
+        guard let change = game.round.change(at: bpm) else { return "Beats a minute" }
+        let word = game.round.pace(at: bpm) == .elevated ? "Elevated" : "Calm"
+        return change == 0 ? word : "\(word), \(change > 0 ? "up" : "down") \(abs(change))"
+    }
+
+    private var stakes: some View {
+        VStack(spacing: 10) {
+            Text("Putt \(game.round.puttNumber) of \(Round.target)")
+                .font(.system(size: 44, weight: .heavy, design: .rounded))
+            Text(game.round.stakes).font(.title2.bold())
+            StreakDots(streak: game.round.streak)
+        }
+    }
+
+    private var roundControls: some View {
+        HStack {
+            if !game.round.putts.isEmpty { Button("Undo last putt") { game.undo() }.padding(8) }
+            Spacer()
+            Button("End round") { game.round.putts.isEmpty ? game.end() : (confirmsEnd = true) }.padding(8)
+        }
+        .confirmationDialog("End this round?", isPresented: $confirmsEnd, titleVisibility: .visible) {
+            Button("End round") { game.end() }
+        }
+    }
+
+    #if targetEnvironment(simulator)
+    private func autoplay() async {
+        guard let tap = Simulated.taps.first else { return }
+        try? await Task.sleep(for: .milliseconds(600))
+        guard !Task.isCancelled else { return }
+        switch game.step {
+        case .home: game.start()
+        case .calmDone:
+            Simulated.bpm += 3
+            game.readPulse()
+        case .putting:
+            Simulated.taps.removeFirst()
+            Simulated.bpm += tap == "M" ? 3 : -6
+            Simulated.noReading = Simulated.taps.first == "S"
+            if tap == "E" { game.end() } else { game.record(made: tap == "M") }
+        default: break
+        }
+    }
+    #endif
+}
+
+/// What the camera sees, with the pulse over it.
+struct CameraPanel: View {
+    let game: Game
+    let pace: Pace
+    let height: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Look.panel
+            if game.isLive, let image = game.meter.sdk.imageOutput {
+                Image(uiImage: image).resizable().scaledToFit().accessibilityHidden(true)
+            }
+            VStack(spacing: 2) {
+                Text(pulse).font(.system(size: 72, weight: .bold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(Look.color(pace))
+                Text(game.isMeasuring ? game.isLive ? game.meter.hint : "Getting ready" : "Camera off").font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(8)
+            .background(.black.opacity(0.55))
+        }
+        .frame(height: height)
+        .clipShape(.rect(cornerRadius: 18))
+    }
+
+    /// Only readings good enough to use.
+    private var pulse: String {
+        guard let latest = game.livePulse, latest.isUsable, latest.seconds >= Double(PulseLog.warmUpSeconds)
+        else { return "--" }
+        return "\(Int(latest.bpm.rounded()))"
+    }
+}
