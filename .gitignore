@@ -1,0 +1,7 @@
+.DS_Store
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+# Holds the Presage API key. Never commit it.
+Secrets.xcconfig

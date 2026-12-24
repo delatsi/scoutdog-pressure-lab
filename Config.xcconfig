@@ -1,0 +1,4 @@
+// The key lives in Secrets.xcconfig, which git ignores. Copy
+// Secrets.example.xcconfig to Secrets.xcconfig and put yours in it.
+PRESAGE_API_KEY =
+#include? "Secrets.xcconfig"

@@ -1,0 +1,32 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		AA0000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 2700; }; buildConfigurationList = AA0000000000000000000002; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = AA0000000000000000000003; packageReferences = (AA0000000000000000000004, AA0000000000000000000005); productRefGroup = AA0000000000000000000006; projectDirPath = ""; projectRoot = ""; targets = (AA0000000000000000000007); };
+		AA0000000000000000000003 = {isa = PBXGroup; children = (AA0000000000000000000008, AA0000000000000000000009, AA000000000000000000000A, AA0000000000000000000006); sourceTree = "<group>"; };
+		AA0000000000000000000006 = {isa = PBXGroup; children = (AA000000000000000000000B); name = Products; sourceTree = "<group>"; };
+		AA0000000000000000000008 = {isa = PBXFileSystemSynchronizedRootGroup; path = PressureLab; sourceTree = "<group>"; };
+		AA0000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		AA000000000000000000000A = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AA000000000000000000000B = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PressureLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000004 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/Presage-Security/SmartSpectra-Swift"; requirement = {kind = exactVersion; version = 3.5.0; }; };
+		AA0000000000000000000005 = {isa = XCLocalSwiftPackageReference; relativePath = PressureCore; };
+		AA000000000000000000000C = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000004; productName = SmartSpectra; };
+		AA000000000000000000000D = {isa = XCSwiftPackageProductDependency; package = AA0000000000000000000005; productName = PressureCore; };
+		AA000000000000000000000E = {isa = PBXBuildFile; productRef = AA000000000000000000000C; };
+		AA000000000000000000000F = {isa = PBXBuildFile; productRef = AA000000000000000000000D; };
+		AA0000000000000000000010 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000011 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA000000000000000000000E, AA000000000000000000000F); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000012 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000007 = {isa = PBXNativeTarget; buildConfigurationList = AA0000000000000000000013; buildPhases = (AA0000000000000000000010, AA0000000000000000000011, AA0000000000000000000012); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000008); name = PressureLab; packageProductDependencies = (AA000000000000000000000C, AA000000000000000000000D); productName = PressureLab; productReference = AA000000000000000000000B; productType = "com.apple.product-type.application"; };
+		AA0000000000000000000014 = {isa = XCBuildConfiguration; baseConfigurationReference = AA0000000000000000000009; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ENABLE_TESTABILITY = YES; }; name = Debug; };
+		AA0000000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = AA0000000000000000000009; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; ENABLE_USER_SCRIPT_SANDBOXING = YES; SWIFT_COMPILATION_MODE = wholemodule; VALIDATE_PRODUCT = YES; }; name = Release; };
+		AA0000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = LQGSY9TN54; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "Pressure Lab"; INFOPLIST_KEY_NSCameraUsageDescription = "Pressure Lab uses the front camera to estimate your pulse while you practice. Video is not saved."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = com.scoutdoggolf.PressureLab; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; }; name = Debug; };
+		AA0000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; DEVELOPMENT_TEAM = LQGSY9TN54; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "Pressure Lab"; INFOPLIST_KEY_NSCameraUsageDescription = "Pressure Lab uses the front camera to estimate your pulse while you practice. Video is not saved."; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks"); MARKETING_VERSION = 0.1; PRODUCT_BUNDLE_IDENTIFIER = com.scoutdoggolf.PressureLab; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = 1; }; name = Release; };
+		AA0000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000014, AA0000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		AA0000000000000000000013 = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000016, AA0000000000000000000017); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = AA0000000000000000000001;
+}
