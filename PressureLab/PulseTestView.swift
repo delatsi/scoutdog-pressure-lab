@@ -95,6 +95,9 @@ private struct RunRow: View {
                 Text(verdict.text).foregroundStyle(verdict.color).font(.subheadline.bold())
             }
             Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            ForEach(run.troubles.prefix(3), id: \.hint) { trouble in
+                Text("\(Int((trouble.share * 100).rounded()))% of the time: \(trouble.hint)").font(.subheadline)
+            }
             HStack {
                 Text("Apple Watch said")
                 TextField("BPM", text: $watch)

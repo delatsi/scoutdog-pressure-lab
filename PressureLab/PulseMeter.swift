@@ -14,6 +14,8 @@ final class PulseMeter {
     private(set) var elapsed = 0.0
     private(set) var isRunning = false
     private(set) var problem: String?
+    /// What the SDK asked for along the way.
+    private(set) var statuses = StatusTally()
 
     static var apiKey: String? {
         let key = Bundle.main.object(forInfoDictionaryKey: "PresageAPIKey") as? String ?? ""
@@ -42,6 +44,7 @@ final class PulseMeter {
     /// holds. False when it was cancelled or went wrong; `problem` says which.
     func measure(until done: (PulseLog, Double) -> Bool) async -> Bool {
         log = PulseLog()
+        statuses = StatusTally()
         elapsed = 0
         problem = nil
         isRunning = true
@@ -79,12 +82,22 @@ final class PulseMeter {
                 return false
             }
             elapsed = (ContinuousClock.now - began) / .seconds(1)
+            let status = sdk.validationStatus
+            if let status { statuses.add(status.hint, isTrouble: status.code != .ok) }
+            let before = log.readings.count
             for pulse in sdk.metrics?.cardio.pulseRate ?? [] where pulse.timestamp > 0 {
                 log.add(
                     timestamp: pulse.timestamp, at: elapsed, bpm: Double(pulse.value),
                     confidence: Double(pulse.confidence), stable: pulse.stable
                 )
             }
+            #if DEBUG
+            // `-logReadings YES` prints to a connected Mac. Nothing is stored.
+            if UserDefaults.standard.bool(forKey: "logReadings"), log.readings.count > before, let r = log.readings.last {
+                print("READING t=\(Int(elapsed * 10)) bpm=\(Int(r.bpm)) conf=\(Int(r.confidence)) stable=\(r.stable) status=\(status.map { "\($0.code)" } ?? "none")")
+                fflush(stdout)
+            }
+            #endif
         }
         return true
     }

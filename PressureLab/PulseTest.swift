@@ -23,6 +23,7 @@ struct TestRun: Identifiable {
     let id = UUID()
     let position: Position
     let result: PulseResult
+    let troubles: [StatusTally.Trouble]
     var watchBPM: Double?
 }
 
@@ -41,7 +42,8 @@ final class PulseTest {
         isRunning = true
         work = Task {
             if await meter.measure(until: { $1 >= Double(Self.seconds) }) {
-                runs.insert(TestRun(position: position, result: meter.log.result(seconds: Self.seconds)), at: 0)
+                runs.insert(TestRun(position: position, result: meter.log.result(seconds: Self.seconds),
+                                    troubles: meter.statuses.troubles), at: 0)
             }
             isRunning = false
         }
