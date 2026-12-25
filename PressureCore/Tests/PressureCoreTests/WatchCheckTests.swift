@@ -9,43 +9,36 @@ struct WatchCheckTests {
         pulses.map { WatchPulse(date: at($0.0), bpm: $0.1) }
     }
 
-    @Test("each camera reading is matched to the nearest watch reading, within 15 seconds")
-    func matches() {
+    private func round(_ resets: [(Double?, Double?)]) -> Round {
         var round = Round(date: at(0), calmBPM: 70)
-        round.record(made: true, bpm: 74, readAt: at(100))
-        round.record(made: true, bpm: 80, readAt: at(200))
-        let matches = round.matches(in: watch([(90, 60), (104, 72), (216, 90)]))
-        #expect(matches == [WatchMatch(putt: 1, camera: 74, watch: 72)])
+        for (bpm, seconds) in resets {
+            round.recordSet(missedOn: nil)
+            round.addReset(bpm: bpm, readAt: seconds.map(at))
+        }
+        return round
     }
 
-    @Test("putts with no reading, or saved before times were kept, are left out")
+    @Test("each camera reading is matched to the nearest watch reading, within 15 seconds")
+    func matches() {
+        let found = round([(74, 100), (80, 200)]).matches(in: watch([(90, 60), (104, 72), (216, 90)]))
+        #expect(found == [WatchMatch(id: 0, streak: 5, camera: 74, watch: 72)])
+    }
+
+    @Test("Resets with no reading, or no time, are left out")
     func nothingToMatch() {
-        var round = Round(date: at(0), calmBPM: 70)
-        round.record(made: true, bpm: nil, readAt: at(100))
-        round.record(made: true, bpm: 74, readAt: nil)
-        #expect(round.matches(in: watch([(100, 72)])).isEmpty)
-        #expect(round.readingTimes == nil)
+        let r = round([(nil, 100), (74, nil)])
+        #expect(r.matches(in: watch([(100, 72)])).isEmpty)
+        #expect(r.readingTimes == nil)
     }
 
     @Test("the time to ask Health about covers every reading, with room to match")
     func times() {
-        var round = Round(date: at(0), calmBPM: 70)
-        round.record(made: true, bpm: 74, readAt: at(100))
-        round.record(made: true, bpm: 80, readAt: at(200))
-        #expect(round.readingTimes == DateInterval(start: at(85), end: at(215)))
+        #expect(round([(74, 100), (80, 200)]).readingTimes == DateInterval(start: at(85), end: at(215)))
     }
 
     @Test("the watch's own pulse over a test is its median")
     func median() {
         #expect(watch([(1, 70), (2, 90), (3, 72)]).medianBPM == 72)
         #expect(watch([]).medianBPM == nil)
-    }
-
-    @Test("a putt saved before times were kept still opens")
-    func oldFile() throws {
-        let old = Data(#"{"made":true,"bpm":74,"stake":2}"#.utf8)
-        let putt = try JSONDecoder().decode(Putt.self, from: old)
-        #expect(putt.bpm == 74)
-        #expect(putt.readAt == nil)
     }
 }

@@ -12,7 +12,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("ScoutDog\nPressure Lab").font(.system(size: 42, weight: .heavy, design: .rounded))
                             .fixedSize(horizontal: false, vertical: true)
-                        Text("Make 10 putts in a row. Miss one and you're back to zero. The camera shows what your pulse does about it.")
+                        Text("Make five putts in a row. Then step away, face the camera, walk back and do it again. Miss one and you're back to zero.")
                             .font(.title3)
                         Button("Start") { game.start() }
                             .buttonStyle(BigButton(color: Look.calm))
@@ -24,7 +24,7 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 8)
                 } footer: {
-                    Text("Start turns on the front camera to estimate your pulse, now and before each putt. It is off while you putt. No video is saved. Scores and pulse numbers stay on this phone until you delete them. For fun and general wellness, not medical use.")
+                    Text("Start turns on the front camera to estimate your pulse, now and at each Reset. It is off while you putt. No video is saved. Scores and pulse numbers stay on this phone until you delete them. For fun and general wellness, not medical use.")
                 }
                 .listRowBackground(Look.panel)
 
@@ -59,7 +59,7 @@ struct HomeView: View {
 
     private func row(_ round: Round) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(round.isWon ? "10 in a row!" : "Best streak \(round.bestStreak)").font(.headline)
+            Text("Best streak \(round.bestStreak)").font(.headline)
             Text("\(round.date.formatted(date: .abbreviated, time: .shortened)), ^[\(round.putts.count) putt](inflect: true)")
                 .font(.subheadline).opacity(0.75)
         }

@@ -32,25 +32,6 @@ struct BigButton: ButtonStyle {
     }
 }
 
-/// Ten cups, filled as the streak grows.
-struct StreakDots: View {
-    let streak: Int
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<Round.target, id: \.self) { i in
-                Circle()
-                    .fill(i < streak ? Look.calm : .clear)
-                    .overlay(Circle().strokeBorder(Look.cream.opacity(i < streak ? 0 : 0.4), lineWidth: 2))
-                    .frame(maxWidth: 26)
-            }
-        }
-        .frame(height: 26)
-        .accessibilityElement()
-        .accessibilityLabel("\(streak) of \(Round.target) in a row")
-    }
-}
-
 extension Round {
     /// "84, up 13", as the golfer reads it.
     func describe(_ bpm: Double?) -> String {

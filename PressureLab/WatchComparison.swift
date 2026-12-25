@@ -1,7 +1,7 @@
 import PressureCore
 import SwiftUI
 
-/// Camera against Apple Watch, putt by putt, once the golfer asks.
+/// Camera against Apple Watch, reading by reading, once the golfer asks.
 struct WatchComparison: View {
     let round: Round
     @State private var matches: [WatchMatch]?
@@ -13,9 +13,9 @@ struct WatchComparison: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Check against Apple Watch").font(.headline)
                 if let matches, !matches.isEmpty {
-                    ForEach(matches, id: \.putt) { match in
+                    ForEach(matches) { match in
                         HStack {
-                            Text("Putt \(match.putt)")
+                            Text("Streak \(match.streak)")
                             Spacer()
                             Text("Camera \(Int(match.camera.rounded())), watch \(Int(match.watch.rounded()))").bold()
                         }

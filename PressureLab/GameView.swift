@@ -23,7 +23,7 @@ struct GameView: View {
             UIApplication.shared.isIdleTimerDisabled = step != .home && step != .summary
         }
         #if targetEnvironment(simulator)
-        .task(id: game.step) { await autoplay() }
+        .task(id: "\(game.step) \(game.round.putts.count)") { await autoplay() }
         #endif
     }
 
@@ -37,8 +37,8 @@ struct GameView: View {
                     switch game.step {
                     case .calm: calm(camera, isWide)
                     case .calmDone: calmDone
-                    case .reading: reading(camera, isWide)
-                    case .putting(let bpm): putting(bpm, isWide)
+                    case .reset: reset(camera, isWide)
+                    case .set: set(isWide)
                     default: EmptyView()
                     }
                     if let problem = game.saveProblem { Text(problem).foregroundStyle(Look.hot) }
@@ -108,17 +108,20 @@ struct GameView: View {
         Text("Your calm pulse").font(.title2)
         Text(game.round.describe(game.round.calmBPM).prefix { $0 != "," })
             .font(.system(size: 120, weight: .heavy, design: .rounded)).foregroundStyle(Look.calm)
-        Text("Make \(Round.target) in a row. Miss one and you start again.").font(.title3)
-        Button("Start putt 1") { game.readPulse() }.buttonStyle(BigButton())
+        Text("Pick a putt of about 3 feet. Make all five and you earn a Reset. Miss one and you're back to zero.").font(.title3)
+        Button("Start putting") { game.startSet() }.buttonStyle(BigButton())
         Button("Cancel") { game.goHome() }.padding(8)
     }
 
-    // MARK: Before a putt
+    // MARK: The Reset
 
-    private func reading(_ height: CGFloat, _ isWide: Bool) -> some View {
+    private func reset(_ height: CGFloat, _ isWide: Bool) -> some View {
         arranged(isWide) {
-            lastPutt
-            stakes
+            Text("THE RESET").font(.headline).foregroundStyle(Look.calm)
+            Text("\(game.round.streak) in a row")
+                .font(.system(size: 44, weight: .heavy, design: .rounded))
+            Text(game.round.stakes).font(.title2.bold())
+            Text("Step away from the ball. Face the camera.").font(.title3)
         } camera: {
             CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: height, isWide: isWide)
         } bottom: {
@@ -127,45 +130,51 @@ struct GameView: View {
                 Button("Read my pulse") { game.readPulse() }.buttonStyle(BigButton())
             }
             if game.canSkip {
-                Button("Putt without a reading") { game.skipReading() }
+                Button("Go on without a reading") { game.skipReading() }
                     .buttonStyle(BigButton(color: Look.cream.opacity(0.85), height: 52))
             }
             roundControls
         }
     }
 
-    @ViewBuilder private var lastPutt: some View {
-        if let last = game.round.putts.last {
-            Text(last.made ? "MADE IT" : last.stake > 0 ? "MISSED. BACK TO ZERO." : "MISSED. GO AGAIN.")
-                .font(.headline)
-                .foregroundStyle(last.made ? Look.calm : Look.hot)
-        }
-    }
+    // MARK: A set of five
 
-    // MARK: The putt
-
-    private func putting(_ bpm: Double?, _ isWide: Bool) -> some View {
+    private func set(_ isWide: Bool) -> some View {
         arranged(isWide) {
             EmptyView()
         } camera: {
-            VStack(spacing: 14) {
-                stakes
-                number(bpm, isWide)
+            VStack(spacing: 12) {
+                if game.round.putts.last?.made == false {
+                    Text("MISSED. BACK TO ZERO.").font(.headline).foregroundStyle(Look.hot)
+                }
+                Text("Putts \(game.round.puttsAhead.lowerBound) to \(game.round.puttsAhead.upperBound)")
+                    .font(.system(size: 44, weight: .heavy, design: .rounded))
+                Text(game.round.stakes).font(.title2.bold())
+                if let reset = game.round.currentReset { number(reset.bpm) }
             }
         } bottom: {
-            Text("Go putt. Then tap what happened.").font(.title3)
-            HStack(spacing: 14) {
-                Button("MISSED") { game.record(made: false) }.buttonStyle(BigButton(color: Look.hot, height: 130))
-                Button("MADE") { game.record(made: true) }.buttonStyle(BigButton(color: Look.calm, height: 130))
+            Text(game.round.currentReset == nil
+                ? "Putt all five. Then tap what happened."
+                : "Walk back. Read the putt again. Rebuild your stance. Then putt all five.")
+                .font(.title3)
+            Button("MADE ALL \(Round.setSize)") { game.recordSet(missedOn: nil) }
+                .buttonStyle(BigButton(color: Look.calm, height: isWide ? 76 : 110))
+            Text("Missed one? Stop there and tap which putt it was.").font(.headline)
+            HStack(spacing: 8) {
+                ForEach(1...Round.setSize, id: \.self) { putt in
+                    Button("\(putt)") { game.recordSet(missedOn: putt) }
+                        .buttonStyle(BigButton(color: Look.hot))
+                        .accessibilityLabel("Missed putt \(putt) of \(Round.setSize)")
+                }
             }
             roundControls
         }
     }
 
-    private func number(_ bpm: Double?, _ isWide: Bool) -> some View {
+    private func number(_ bpm: Double?) -> some View {
         VStack(spacing: 0) {
             Text(bpm.map { "\(Int($0.rounded()))" } ?? "--")
-                .font(.system(size: isWide ? 96 : 120, weight: .heavy, design: .rounded))
+                .font(.system(size: 96, weight: .heavy, design: .rounded))
                 .monospacedDigit()
             Text(paceText(bpm)).font(.title.bold())
         }
@@ -180,18 +189,9 @@ struct GameView: View {
         return change == 0 ? word : "\(word), \(change > 0 ? "up" : "down") \(abs(change))"
     }
 
-    private var stakes: some View {
-        VStack(spacing: 10) {
-            Text("Putt \(game.round.puttNumber) of \(Round.target)")
-                .font(.system(size: 44, weight: .heavy, design: .rounded))
-            Text(game.round.stakes).font(.title2.bold())
-            StreakDots(streak: game.round.streak)
-        }
-    }
-
     private var roundControls: some View {
         HStack {
-            if !game.round.putts.isEmpty { Button("Undo last putt") { game.undo() }.padding(8) }
+            if !game.round.putts.isEmpty { Button("Undo last set") { game.undo() }.padding(8) }
             Spacer()
             Button("End round") { game.round.putts.isEmpty ? game.end() : (confirmsEnd = true) }.padding(8)
         }
@@ -209,12 +209,11 @@ struct GameView: View {
         case .home: game.start()
         case .calmDone:
             Simulated.bpm += 3
-            game.readPulse()
-        case .putting:
+            game.startSet()
+        case .set:
             Simulated.taps.removeFirst()
-            Simulated.bpm += tap == "M" ? 3 : -6
-            Simulated.noReading = Simulated.taps.first == "S"
-            if tap == "E" { game.end() } else { game.record(made: tap == "M") }
+            Simulated.bpm += tap == "M" ? 5 : -6
+            if tap == "E" { game.end() } else { game.recordSet(missedOn: tap == "M" ? nil : 3) }
         default: break
         }
     }

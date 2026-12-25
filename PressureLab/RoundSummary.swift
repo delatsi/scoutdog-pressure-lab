@@ -11,36 +11,34 @@ struct RoundSummary: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(round.isWon ? "10 in a row!" : "Best streak: \(round.bestStreak)")
+                    Text("Best streak: \(round.bestStreak)")
                         .font(.system(size: 42, weight: .heavy, design: .rounded))
-                        .foregroundStyle(round.isWon ? Look.calm : Look.cream)
                     Text("^[\(round.putts.count) putt](inflect: true), \(round.putts.count(where: \.made)) made")
                         .font(.title3)
                 }
-                if round.highestPulsePutt != nil { chart }
-                VStack(spacing: 10) {
-                    if round.calmBPM != nil {
-                        fact("Made when calm", tally(.calm))
-                        fact("Made when elevated", tally(.elevated))
+                skill("Consistency", "Can you repeat a good stroke?") {
+                    fact("Best streak", "\(round.bestStreak)")
+                    fact("Resets earned", "\(round.resets.count)")
+                }
+                skill("Routine", "Can you rebuild your setup after stepping away?") {
+                    fact("First putt after a Reset", made(round.afterReset))
+                    fact("All other putts", made(round.otherPutts))
+                }
+                skill("Composure", "What does your pulse do as the stakes grow?") {
+                    if round.readings.count(where: { $0.bpm != nil }) > 1 { chart }
+                    if let calm = round.calmBPM { fact("Calm", "\(Int(calm.rounded()))") }
+                    ForEach(Array(round.readings.enumerated()), id: \.offset) { _, reading in
+                        fact("Streak \(reading.streak)", round.describe(reading.bpm))
                     }
-                    if round.tally(.unknown).total > 0 {
-                        fact(round.calmBPM == nil ? "Made" : "Made with no reading", tally(.unknown))
-                    }
-                    if let i = round.highestPulsePutt {
-                        fact("Highest pulse", round.describe(round.putts[i].bpm))
-                        fact("That putt", "\(round.putts[i].made ? "Made" : "Missed"), \(round.putts[i].stake) at stake")
-                    }
+                    if round.readings.isEmpty { Text("Make five in a row to earn a Reset and a reading.") }
                 }
                 nerves
                 WatchComparison(round: round)
-                Text("Elevated means \(Round.elevatedBPM) or more beats above your calm pulse. Walking and bending raise it too, not only nerves.")
+                Text("Walking and bending raise your pulse too, not only nerves. A few Resets show what happened today, not what pressure always does.")
                     .font(.footnote).opacity(0.75)
                 if let game {
                     if let problem = game.saveProblem { Text(problem).foregroundStyle(Look.hot) }
                     Button("Done") { game.goHome() }.buttonStyle(BigButton())
-                    if round.isWon {
-                        Button("Undo last putt") { game.undo() }.frame(maxWidth: .infinity).padding(8)
-                    }
                 }
             }
             .padding()
@@ -52,36 +50,40 @@ struct RoundSummary: View {
     }
 
     private var chart: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Pulse before each putt").font(.headline)
-            Chart {
-                if let calm = round.calmBPM {
-                    RuleMark(y: .value("Calm", calm))
-                        .foregroundStyle(Look.cream.opacity(0.6))
-                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                        .annotation(position: .bottom, alignment: .leading) { Text("Calm").font(.caption) }
-                }
-                ForEach(Array(round.putts.enumerated()), id: \.offset) { i, putt in
-                    if let bpm = putt.bpm {
-                        PointMark(x: .value("Putt", i + 1), y: .value("Pulse", bpm))
-                            .foregroundStyle(by: .value("Result", putt.made ? "Made" : "Missed"))
-                            .symbol(by: .value("Result", putt.made ? "Made" : "Missed"))
-                            .symbolSize(90)
-                    }
+        Chart {
+            if let calm = round.calmBPM {
+                RuleMark(y: .value("Calm", calm))
+                    .foregroundStyle(Look.cream.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .annotation(position: .bottom, alignment: .leading) { Text("Calm").font(.caption) }
+            }
+            ForEach(Array(round.readings.enumerated()), id: \.offset) { i, reading in
+                if let bpm = reading.bpm {
+                    PointMark(x: .value("Reading", i + 1), y: .value("Pulse", bpm))
+                        .foregroundStyle(Look.color(round.pace(at: bpm)))
+                        .symbolSize(90)
                 }
             }
-            .chartForegroundStyleScale(["Made": Look.calm, "Missed": Look.hot])
-            .chartSymbolScale(["Made": BasicChartSymbolShape.circle, "Missed": BasicChartSymbolShape.cross])
-            .chartXScale(domain: 0...(round.putts.count + 1))
-            .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 6)) { mark in
-                    if let putt = mark.as(Int.self), (1...round.putts.count).contains(putt) { AxisValueLabel("\(putt)") }
-                }
+        }
+        .chartXScale(domain: 0...(round.readings.count + 1))
+        .chartXAxis {
+            AxisMarks(values: Array(1...round.readings.count)) { mark in
+                if let i = mark.as(Int.self) { AxisValueLabel("\(round.readings[i - 1].streak)") }
             }
-            .chartYScale(domain: .automatic(includesZero: false))
-            .frame(height: 220)
+        }
+        .chartXAxisLabel("Streak at each reading")
+        .chartYScale(domain: .automatic(includesZero: false))
+        .frame(height: 200)
+    }
+
+    private func skill(_ name: String, _ question: String, @ViewBuilder _ facts: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(name).font(.title2.bold())
+            Text(question).font(.subheadline).opacity(0.75)
+            facts()
         }
         .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Look.panel, in: .rect(cornerRadius: 18))
     }
 
@@ -103,9 +105,8 @@ struct RoundSummary: View {
         }
     }
 
-    private func tally(_ pace: Pace) -> String {
-        let tally = round.tally(pace)
-        return tally.total == 0 ? "No putts" : "\(tally.made) of \(tally.total)"
+    private func made(_ tally: Tally) -> String {
+        tally.total == 0 ? "None yet" : "\(tally.made) of \(tally.total)"
     }
 
     private func fact(_ name: String, _ value: String) -> some View {

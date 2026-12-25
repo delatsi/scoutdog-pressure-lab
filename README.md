@@ -3,10 +3,11 @@
 Can you make the same putt when something is on the line? A putting game that
 reads your pulse through the iPhone camera, using the Presage SmartSpectra SDK.
 
-Make 10 putts in a row. Miss one and you're back to zero. Before each putt you
-face the phone, which shows what a miss would cost and how far your pulse is
-above your own calm one. Then you putt, and tap MADE or MISSED. At the end you
-see whether you putt better calm or elevated. The rules are in
+Make five putts in a row, then take **the Reset**: step away, face the camera
+and stand still while it reads your pulse. Walk back, rebuild your stance and
+putt five more. Miss one and you're back to zero. At the end you see your best
+streak, how you did on the first putt after each Reset, and what your pulse did
+as the streak grew. The rules are in
 [docs/game-design.md](docs/game-design.md).
 
 ## Run it
@@ -30,12 +31,12 @@ Logic tests: `cd PressureCore && swift test`
 `PressureLab/PulseMeter.swift` is the only file that talks to SmartSpectra. It
 asks for `.pulseRate`, waits out the 12-second warm-up, and passes on readings.
 `PressureCore` decides which are good enough: stable, at least 40 confidence,
-within the rated 40 to 110 BPM, three in a row. Otherwise the putt says "no
+within the rated 40 to 110 BPM, three in a row. Otherwise the Reset says "No
 reading".
 
 ## Consent and data
 
-- **Consent:** the camera is off until you tap Start and allow it. It comes on for the calm reading and before each putt, and is off while you putt.
+- **Consent:** the camera is off until you tap Start and allow it. It comes on for the calm reading and at each Reset, and is off while you putt.
 - **Apple Watch, if you ask:** Compare on the summary, or "Get it from Health" in the camera test, reads heart rate from Apple Health after you allow it. The watch's numbers are shown and not saved.
 - **Storage:** scores, pulse numbers and your nerves rating are saved in one file on the phone, left out of backups. No video is saved.
 - **Sharing:** the app sends none of it anywhere. The SDK measures on the phone and contacts Presage to check the API key. Its optional telemetry is turned off.

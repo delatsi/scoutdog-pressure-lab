@@ -11,10 +11,11 @@ public struct WatchPulse: Equatable, Sendable {
     }
 }
 
-/// One putt's camera reading beside what the watch had at the time.
-public struct WatchMatch: Equatable, Sendable {
-    /// Counted from 1, as the golfer counts.
-    public let putt: Int
+/// One camera reading beside what the watch had at the time.
+public struct WatchMatch: Equatable, Identifiable, Sendable {
+    /// Its place among the round's readings.
+    public let id: Int
+    public let streak: Int
     public let camera: Double
     public let watch: Double
 }
@@ -25,17 +26,17 @@ extension Round {
 
     /// When the camera read a pulse in this round, with room to match. Nil when it never did.
     public var readingTimes: DateInterval? {
-        let times = putts.compactMap { $0.bpm == nil ? nil : $0.readAt }
+        let times = readings.compactMap { $0.bpm == nil ? nil : $0.readAt }
         guard let first = times.min(), let last = times.max() else { return nil }
         return DateInterval(start: first - Self.matchSeconds, end: last + Self.matchSeconds)
     }
 
     public func matches(in pulses: [WatchPulse]) -> [WatchMatch] {
-        putts.enumerated().compactMap { i, putt in
-            guard let bpm = putt.bpm, let readAt = putt.readAt else { return nil }
+        readings.enumerated().compactMap { i, reading in
+            guard let bpm = reading.bpm, let readAt = reading.readAt else { return nil }
             func gap(_ pulse: WatchPulse) -> Double { abs(pulse.date.timeIntervalSince(readAt)) }
             guard let nearest = pulses.min(by: { gap($0) < gap($1) }), gap(nearest) <= Self.matchSeconds else { return nil }
-            return WatchMatch(putt: i + 1, camera: bpm, watch: nearest.bpm)
+            return WatchMatch(id: i, streak: reading.streak, camera: bpm, watch: nearest.bpm)
         }
     }
 }

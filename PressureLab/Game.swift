@@ -2,18 +2,18 @@ import Foundation
 import Observation
 import PressureCore
 
-/// Walks one golfer through a round: calm reading, then a reading, a putt and
-/// a tap, until ten in a row or they stop.
+/// Walks one golfer through a round: a calm reading, then sets of five putts with
+/// a Reset after each one made in full, until they stop.
 @MainActor @Observable
 final class Game {
     enum Step: Equatable {
         case home
         case calm
         case calmDone
-        /// Facing the phone, before a putt.
-        case reading
-        /// Reading taken, or skipped. Waiting for MADE or MISSED.
-        case putting(bpm: Double?)
+        /// Putting five, then one tap for how they went.
+        case set
+        /// Away from the ball, facing the phone.
+        case reset
         case summary
     }
 
@@ -31,15 +31,13 @@ final class Game {
     private(set) var saveProblem: String?
     /// The meter's numbers belong to this reading, not the one winding down.
     private(set) var isLive = false
-    /// When the pulse now on screen was read.
-    private var readAt: Date?
     private var turn = 0
     private var work: Task<Void, Never>?
     private let store = RoundStore(file: .applicationSupportDirectory.appending(path: "Rounds/rounds.json"))
 
     init() { reload() }
 
-    var canSkip: Bool { step == .reading && (!isMeasuring || waited >= Self.skipSeconds) }
+    var canSkip: Bool { step == .reset && (!isMeasuring || waited >= Self.skipSeconds) }
     var elapsed: Double { isLive ? meter.elapsed : 0 }
     var waited: Double { isLive ? meter.waited : 0 }
     var hasLinedUp: Bool { isLive && meter.hasLinedUp }
@@ -65,39 +63,45 @@ final class Game {
     func playWithoutCalm() {
         round = Round(date: .now, calmBPM: nil)
         calmFailed = false
-        readPulse()
+        startSet()
     }
 
+    func startSet() { step = .set }
+
     func readPulse() {
-        step = .reading
+        step = .reset
         measure(until: { $0.settledBPM(at: $1) != nil }) { [self] finished in
             guard finished, let bpm = meter.log.settledBPM(at: meter.elapsed) else { return }
-            readAt = .now
-            step = .putting(bpm: bpm)
+            finishReset(bpm: bpm, readAt: .now)
         }
     }
 
     func skipReading() {
         guard canSkip else { return }
         work?.cancel()
-        readAt = nil
-        step = .putting(bpm: nil)
+        finishReset(bpm: nil, readAt: nil)
     }
 
-    func record(made: Bool) {
-        guard case .putting(let bpm) = step else { return }
-        round.record(made: made, bpm: bpm, readAt: readAt)
+    private func finishReset(bpm: Double?, readAt: Date?) {
+        round.addReset(bpm: bpm, readAt: readAt)
         save()
-        if round.isWon { step = .summary } else { readPulse() }
+        step = .set
     }
 
-    /// Back to the putt that was tapped wrong, with the reading it had.
+    /// `missedOn` counts from 1. Nil when all five went in.
+    func recordSet(missedOn: Int?) {
+        guard step == .set else { return }
+        round.recordSet(missedOn: missedOn)
+        save()
+        if round.needsReset { readPulse() }
+    }
+
+    /// Back to the set that was tapped wrong.
     func undo() {
-        guard let putt = round.undo() else { return }
         work?.cancel()
+        round.undoSet()
         if round.putts.isEmpty { attempt { try store.delete(round.id) } } else { save() }
-        readAt = putt.readAt
-        step = .putting(bpm: putt.bpm)
+        step = .set
     }
 
     func end() {

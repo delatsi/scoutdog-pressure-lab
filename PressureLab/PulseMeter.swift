@@ -150,7 +150,7 @@ final class PulseMeter {
             guard await pause() else { return false }
             isPlaced = waited > 5
             clock.tick(at: waited + 0.5, isPlaced: isPlaced)
-            guard hasLinedUp, Int(elapsed * 2) % 2 == 0, !Simulated.noReading else { continue }
+            guard hasLinedUp, Int(elapsed * 2) % 2 == 0 else { continue }
             log.add(
                 timestamp: Int64(elapsed * 10), at: elapsed, bpm: Simulated.bpm + .random(in: -1...1),
                 confidence: elapsed > 11 ? 90 : 10, stable: elapsed > 11
@@ -163,12 +163,11 @@ final class PulseMeter {
 
 #if targetEnvironment(simulator)
 /// The simulator has no camera. `-simulatedPulse 70` stands one in, and
-/// `-autoplay MMX` taps made, made, missed. Neither exists in a phone build.
+/// `-autoplay MMXE` taps made all, made all, missed the third, end round. Neither exists in a phone build.
 @MainActor
 enum Simulated {
     static let isOn = UserDefaults.standard.double(forKey: "simulatedPulse") > 0
     static var bpm = UserDefaults.standard.double(forKey: "simulatedPulse")
-    static var noReading = false
     static var taps = Array(UserDefaults.standard.string(forKey: "autoplay") ?? "")
 }
 #endif

@@ -2,72 +2,108 @@ import Foundation
 import Testing
 @testable import PressureCore
 
-@Suite("A round of ten in a row")
+@Suite("A round of sets and Resets")
 struct RoundTests {
-    private func round(calm: Double? = 70, _ putts: [(Bool, Double?)] = []) -> Round {
-        var round = Round(date: Date(timeIntervalSince1970: 0), calmBPM: calm)
-        for (made, bpm) in putts { round.record(made: made, bpm: bpm) }
-        return round
+    private func round(calm: Double? = 70) -> Round { Round(date: Date(timeIntervalSince1970: 0), calmBPM: calm) }
+
+    @Test("a set of five made adds five to the streak, and earns a Reset")
+    func madeAll() {
+        var r = round()
+        #expect(!r.needsReset)
+        r.recordSet(missedOn: nil)
+        #expect(r.streak == 5)
+        #expect(r.putts.count == 5)
+        #expect(r.needsReset)
+        r.addReset(bpm: 80, readAt: nil)
+        #expect(!r.needsReset)
+        r.recordSet(missedOn: nil)
+        #expect(r.streak == 10)
+        #expect(r.needsReset)
     }
 
-    @Test("makes build the streak, and a miss sends it to zero but keeps the best")
-    func streak() {
-        var r = round([(true, 70), (true, 70), (true, 70)])
-        #expect(r.streak == 3)
-        r.record(made: false, bpm: 80)
+    @Test("a miss ends the set there: streak to zero, best kept, no Reset")
+    func missed() {
+        var r = round()
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: 80, readAt: nil)
+        r.recordSet(missedOn: 3)
+        #expect(r.putts.map(\.made) == [true, true, true, true, true, true, true, false])
+        #expect(r.putts.map(\.stake) == [0, 1, 2, 3, 4, 5, 6, 7])
         #expect(r.streak == 0)
-        #expect(r.bestStreak == 3)
-        r.record(made: true, bpm: 80)
-        #expect(r.streak == 1)
-        #expect(r.bestStreak == 3)
+        #expect(r.bestStreak == 7)
+        #expect(!r.needsReset)
     }
 
-    @Test("ten in a row wins, and nothing after that counts")
-    func win() {
-        var r = round((0..<9).map { _ in (true, 70) })
-        #expect(!r.isWon)
-        r.record(made: true, bpm: 90)
-        #expect(r.isWon)
-        r.record(made: false, bpm: 90)
-        #expect(r.putts.count == 10)
-        #expect(r.isWon)
-    }
-
-    @Test("ten makes with a miss among them is not a win")
-    func notInARow() {
-        let r = round((0..<5).map { _ in (true, 70) } + [(false, 70)] + (0..<5).map { _ in (true, 70) })
-        #expect(!r.isWon)
-        #expect(r.bestStreak == 5)
-    }
-
-    @Test("each putt remembers what was at stake when it was hit")
-    func stake() {
-        let r = round([(true, nil), (true, nil), (false, nil), (true, nil)])
-        #expect(r.putts.map(\.stake) == [0, 1, 2, 0])
-    }
-
-    @Test("undo takes back a wrong tap, streak and all")
-    func undo() {
-        var r = round([(true, 70), (true, 71), (false, 72)])
-        r.undo()
-        #expect(r.streak == 2)
-        #expect(r.putts.count == 2)
-        r.undo(); r.undo(); r.undo()
+    @Test("a miss on a putt that is not in the set is ignored", arguments: [0, 6, -1])
+    func badMiss(putt: Int) {
+        var r = round()
+        r.recordSet(missedOn: putt)
         #expect(r.putts.isEmpty)
     }
 
-    @Test("the stakes say which putt this is and what a miss costs")
-    func stakesText() {
-        #expect(round().stakes == "Nothing to lose yet.")
-        #expect(round((0..<7).map { _ in (true, 70) }).stakes == "Miss and you lose 7.")
-        #expect(round((0..<9).map { _ in (true, 70) }).stakes == "One putt to win. Miss and you lose 9.")
-        #expect(round((0..<7).map { _ in (true, 70) }).puttNumber == 8)
-        #expect(round([(true, 70), (false, 70)]).puttNumber == 1)
+    @Test("the screen says which putts these are and what a miss costs")
+    func stakes() {
+        var r = round()
+        #expect(r.puttsAhead == 1...5)
+        #expect(r.stakes == "Nothing to lose yet.")
+        r.recordSet(missedOn: nil)
+        #expect(r.puttsAhead == 6...10)
+        #expect(r.stakes == "Miss and you lose 5.")
+        r.recordSet(missedOn: 1)
+        #expect(r.puttsAhead == 1...5)
+    }
+
+    @Test("undo takes back the whole last set, and the Reset it earned")
+    func undo() {
+        var r = round()
+        r.recordSet(missedOn: 2)
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: 80, readAt: nil)
+        r.recordSet(missedOn: 3)
+        r.undoSet()
+        #expect(r.putts.count == 7)
+        #expect(r.streak == 5)
+        #expect(r.resets.count == 1)
+        #expect(!r.needsReset)
+        r.undoSet()
+        #expect(r.putts.count == 2)
+        #expect(r.resets.isEmpty)
+        r.undoSet()
+        #expect(r.putts.isEmpty)
+        r.undoSet()
+        #expect(r.putts.isEmpty)
+    }
+
+    @Test("routine: the first putt after each Reset, apart from all the others")
+    func routine() {
+        var r = round()
+        #expect(r.afterReset == Tally(made: 0, total: 0))
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: 80, readAt: nil)
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: nil, readAt: nil)
+        r.recordSet(missedOn: 1)
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: 90, readAt: nil)
+        // Two Resets were putted after. The third has no putt yet.
+        #expect(r.afterReset == Tally(made: 1, total: 2))
+        #expect(r.otherPutts == Tally(made: 14, total: 14))
+    }
+
+    @Test("composure: each Reset keeps the streak it came at, and none is made up")
+    func composure() {
+        var r = round()
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: 80, readAt: nil)
+        r.recordSet(missedOn: nil)
+        r.addReset(bpm: nil, readAt: nil)
+        #expect(r.readings.map(\.streak) == [5, 10])
+        #expect(r.readings.map(\.bpm) == [80, nil])
     }
 
     @Test("elevated is 10 or more above calm, and unknown without both numbers")
     func elevated() {
-        let r = round(calm: 70)
+        let r = round()
         #expect(r.pace(at: 79.4) == .calm)
         #expect(r.pace(at: 80) == .elevated)
         #expect(r.pace(at: 60) == .calm)
@@ -85,23 +121,20 @@ struct RoundTests {
         #expect(r.pace(at: 79.6) == .elevated)
     }
 
-    @Test("makes are split into calm and elevated, leaving out putts with no reading")
-    func split() {
-        let r = round([(true, 71), (true, 72), (false, 85), (true, 90), (true, nil)])
-        #expect(r.tally(.calm) == Tally(made: 2, total: 2))
-        #expect(r.tally(.elevated) == Tally(made: 1, total: 2))
-        #expect(r.tally(.unknown) == Tally(made: 1, total: 1))
-    }
-
-    @Test("the highest pulse putt, by its place in the round")
-    func highest() {
-        #expect(round([(true, 71), (false, 92), (true, nil), (true, 88)]).highestPulsePutt == 1)
-        #expect(round([(true, nil)]).highestPulsePutt == nil)
-        #expect(round().highestPulsePutt == nil)
+    @Test("a round saved under the ten in a row rules still opens, with its readings")
+    func oldRound() throws {
+        let old = Data(#"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","date":0,"calmBPM":70,"nerves":3,"putts":[{"made":true,"bpm":74,"stake":0},{"made":true,"stake":1},{"made":false,"bpm":85,"stake":2,"readAt":9}]}]"#.utf8)
+        let r = try #require(JSONDecoder().decode([Round].self, from: old).first)
+        #expect(r.bestStreak == 2)
+        #expect(r.nerves == 3)
+        #expect(r.resets.isEmpty)
+        #expect(r.readings.map(\.streak) == [0, 2])
+        #expect(r.readings.map(\.bpm) == [74, 85])
+        #expect(r.afterReset.total == 0)
     }
 }
 
-@Suite("Reading a pulse before a putt")
+@Suite("Reading a pulse at a Reset")
 struct SettledPulseTests {
     private func log(_ readings: [(Double, Double, Bool)]) -> PulseLog {
         var log = PulseLog()
@@ -169,9 +202,10 @@ struct RoundStoreTests {
         let store = store()
         #expect(try store.load().isEmpty)
         var r = Round(date: Date(timeIntervalSince1970: 1_000), calmBPM: 70)
-        r.record(made: true, bpm: nil)
+        r.recordSet(missedOn: nil)
         try store.save(r)
-        r.record(made: false, bpm: 88)
+        r.addReset(bpm: 88, readAt: .init(timeIntervalSince1970: 1_060))
+        r.recordSet(missedOn: 2)
         r.nerves = 4
         try store.save(r)
         #expect(try store.load() == [r])
