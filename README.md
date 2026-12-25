@@ -41,7 +41,7 @@ reading".
 - **Consent:** the camera is off until you tap Start and allow it. It comes on for the calm reading and at each Reset, and is off while you putt.
 - **Apple Watch, if you ask:** Compare on the summary, or "Get it from Health" in the camera test, reads heart rate from Apple Health after you allow it. The watch's numbers are shown and not saved.
 - **Storage:** scores, pulse numbers and your nerves rating are saved in one file on the phone, left out of backups. No video is saved.
-- **Sharing:** the app sends none of it anywhere. The SDK measures on the phone and contacts Presage to check the API key. Its optional telemetry is turned off.
+- **Sharing:** the app sends none of it anywhere. Presage's SDK contacts Presage to check the API key and report usage, so it needs a connection. Its optional telemetry is turned off. [Presage's privacy policy](https://api.physiology.presagetech.com/privacypolicy) applies to the SDK and is linked on the home screen.
 - **Keeping and deleting:** rounds stay until you delete them, one at a time or all at once from the home screen, or delete the app.
 
 For fun and general wellness only, not medical use. A pulse rises from walking

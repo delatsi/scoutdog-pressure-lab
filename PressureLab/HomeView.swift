@@ -24,7 +24,12 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 8)
                 } footer: {
-                    Text("Start turns on the front camera to estimate your pulse, now and at each Reset. It is off while you putt. No video is saved. Scores and pulse numbers stay on this phone until you delete them. For fun and general wellness, not medical use.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Start turns on the front camera to estimate your pulse, now and at each Reset. It is off while you putt. No video is saved. Scores and pulse numbers stay on this phone until you delete them. For fun and general wellness, not medical use.")
+                        Text("The pulse reading uses Presage's SmartSpectra, which contacts Presage to check this app's key and report usage. For adults 18 and over.")
+                        Link("Presage privacy policy", destination: URL(string: "https://api.physiology.presagetech.com/privacypolicy")!)
+                            .font(.footnote.bold())
+                    }
                 }
                 .listRowBackground(Look.panel)
 
