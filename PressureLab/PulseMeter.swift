@@ -120,10 +120,20 @@ final class PulseMeter {
         trace("READING t=\(Int(elapsed)) bpm=\(Int(pulse.value.rounded())) conf=\(Int(pulse.confidence)) stable=\(pulse.stable) \(sdk.validationStatus?.hint ?? "")")
     }
 
-    /// `-logReadings YES` prints to a connected Mac, in debug builds. Nothing is stored.
+    /// Only in a build made with the `LOG_READINGS` condition, for working out why a
+    /// phone struggles: adds a line to `Library/Caches/readings.log`. No normal build
+    /// has it, so a normal build never stores a test reading.
     private func trace(_ line: @autoclosure () -> String) {
-        #if DEBUG
-        if UserDefaults.standard.bool(forKey: "logReadings") { fputs(line() + "\n", stderr) }
+        #if LOG_READINGS
+        let file = URL.cachesDirectory.appending(path: "readings.log")
+        let data = Data("\(Date.now.formatted(date: .omitted, time: .standard)) \(line())\n".utf8)
+        if let handle = try? FileHandle(forWritingTo: file) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: file)
+        }
         #endif
     }
 
