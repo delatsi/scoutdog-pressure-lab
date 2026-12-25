@@ -9,8 +9,8 @@ struct WatchCheckTests {
         pulses.map { WatchPulse(date: at($0.0), bpm: $0.1) }
     }
 
-    private func round(_ resets: [(Double?, Double?)]) -> Round {
-        var round = Round(date: at(0), calmBPM: 70)
+    private func round(calm: Double? = nil, _ resets: [(Double?, Double?)]) -> Round {
+        var round = Round(date: at(0), calmBPM: calm)
         for (bpm, seconds) in resets {
             round.recordSet(missedOn: nil)
             round.addReset(bpm: bpm, readAt: seconds.map(at))
@@ -22,6 +22,15 @@ struct WatchCheckTests {
     func matches() {
         let found = round([(74, 100), (80, 200)]).matches(in: watch([(90, 60), (104, 72), (216, 90)]))
         #expect(found == [WatchMatch(id: 0, streak: 5, camera: 74, watch: 72)])
+    }
+
+    @Test("the calm reading is matched too, at the time the round began")
+    func calm() {
+        let r = round(calm: 52, [(74, 100)])
+        #expect(r.readingTimes == DateInterval(start: at(-15), end: at(115)))
+        #expect(r.matches(in: watch([(-4, 55), (101, 72)])) == [
+            WatchMatch(id: -1, streak: nil, camera: 52, watch: 55), WatchMatch(id: 0, streak: 5, camera: 74, watch: 72),
+        ])
     }
 
     @Test("Resets with no reading, or no time, are left out")

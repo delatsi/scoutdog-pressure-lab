@@ -15,7 +15,7 @@ struct WatchComparison: View {
                 if let matches, !matches.isEmpty {
                     ForEach(matches) { match in
                         HStack {
-                            Text("Streak \(match.streak)")
+                            Text(match.streak.map { "Streak \($0)" } ?? "Calm")
                             Spacer()
                             Text("Camera \(Int(match.camera.rounded())), watch \(Int(match.watch.rounded()))").bold()
                         }
