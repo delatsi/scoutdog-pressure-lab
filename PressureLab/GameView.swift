@@ -56,20 +56,26 @@ struct GameView: View {
     @ViewBuilder private func calm(_ height: CGFloat) -> some View {
         Text("Find your calm").font(.largeTitle.bold())
         if game.calmFailed {
-            Text(game.meter.problem ?? "The camera could not get a steady pulse. Try brighter, even light on your face, and stay still.")
+            Text(game.meter.problem ?? "The camera could not get a steady pulse. Face a bright, even light, take off a hat or glasses, and stay still.")
                 .font(.title3)
             Button("Try again") { game.start() }.buttonStyle(BigButton())
             Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
         } else {
             Text("Fit your head and shoulders to the outline, then stay still.").font(.title3)
             CameraPanel(game: game, pace: .unknown, height: min(460, height * 0.54))
-            Text(game.hasLinedUp ? "\(max(0, Game.calmSeconds - Int(game.elapsed))) seconds left" : "Starts when you're lined up")
-                .font(.title2.bold()).monospacedDigit()
-            if !game.hasLinedUp, game.waited >= Game.skipSeconds {
+            Text(calmProgress).font(.title2.bold()).monospacedDigit()
+            if game.waited >= Game.skipSeconds {
                 Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
             }
         }
         Button("Cancel") { game.goHome() }.padding(8)
+    }
+
+    private var calmProgress: String {
+        guard game.hasLinedUp else { return "Starts when you're lined up" }
+        return game.calmProgress == 0
+            ? "Looking for your pulse. It can take 30 seconds."
+            : "\(game.calmProgress) of \(PulseLog.calmReadings) good readings"
     }
 
     @ViewBuilder private var calmDone: some View {

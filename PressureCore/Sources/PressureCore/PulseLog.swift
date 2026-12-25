@@ -38,9 +38,6 @@ public struct PulseResult: Equatable, Sendable {
     public let lowBPM: Double?
     public let highBPM: Double?
 
-    /// The pulse to call calm, if it was there at least half the time.
-    public var calmBPM: Double? { coverage >= 0.5 ? medianBPM : nil }
-
     public func verdict(watchBPM: Double?) -> PulseVerdict {
         guard let medianBPM else { return .noReading }
         guard coverage >= 0.8 else { return .patchy }
@@ -80,15 +77,35 @@ public struct PulseLog: Sendable {
         )
     }
 
-    /// The pulse to show before a putt: the middle of the last five readings,
-    /// once five good ones have come in a row and the newest is still fresh.
+    /// How many good readings make a calm pulse, and how recent they must be.
+    public static let calmReadings = 10
+    static let calmWindow = 15.0
+
+    /// Good readings on hand towards a calm pulse.
+    public func goodReadings(at seconds: Double) -> Int { recent(at: seconds).count }
+
+    /// The pulse to call calm, once there are enough good readings. It counts
+    /// readings, not time, because the first can take anything up to a minute.
+    public func calmBPM(at seconds: Double) -> Double? {
+        let values = recent(at: seconds).map(\.bpm).sorted()
+        return values.count >= Self.calmReadings ? values[values.count / 2] : nil
+    }
+
+    private func recent(at seconds: Double) -> [PulseReading] {
+        readings.filter {
+            $0.isUsable && $0.seconds >= Double(Self.warmUpSeconds) && $0.seconds > seconds - Self.calmWindow
+        }
+    }
+
+    /// The pulse to show before a putt: the middle of the last three readings,
+    /// once three good ones have come in a row and the newest is still fresh.
     public func settledBPM(at seconds: Double) -> Double? {
-        let last = readings.suffix(5)
-        guard last.count == 5, let newest = last.last, seconds - newest.seconds <= Self.freshSeconds,
+        let last = readings.suffix(3)
+        guard last.count == 3, let newest = last.last, seconds - newest.seconds <= Self.freshSeconds,
               last.allSatisfy({ $0.isUsable && $0.seconds >= Double(Self.warmUpSeconds) }),
               zip(last, last.dropFirst()).allSatisfy({ $1.seconds - $0.seconds <= Self.freshSeconds })
         else { return nil }
-        return last.map(\.bpm).sorted()[2]
+        return last.map(\.bpm).sorted()[1]
     }
 
     private func coverage(seconds: Int) -> Double {

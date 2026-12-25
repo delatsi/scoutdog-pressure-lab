@@ -30,7 +30,7 @@ struct TestRun: Identifiable {
 /// Runs one timed pulse test at a time. Results stay in memory only.
 @MainActor @Observable
 final class PulseTest {
-    static let seconds = 45
+    static let seconds = 60
 
     let meter = PulseMeter.shared
     private(set) var runs: [TestRun] = []

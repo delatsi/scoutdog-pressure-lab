@@ -17,7 +17,8 @@ final class Game {
         case summary
     }
 
-    static let calmSeconds = 30
+    /// The longest to look for a calm pulse once the golfer has lined up.
+    static let calmLimit = 75.0
     /// After this long without a good reading, the golfer may putt anyway.
     static let skipSeconds = 20.0
 
@@ -40,6 +41,8 @@ final class Game {
     var elapsed: Double { isLive ? meter.elapsed : 0 }
     var waited: Double { isLive ? meter.waited : 0 }
     var hasLinedUp: Bool { isLive && meter.hasLinedUp }
+    /// Out of `PulseLog.calmReadings`.
+    var calmProgress: Int { isLive ? meter.log.goodReadings(at: meter.elapsed) : 0 }
     var livePulse: PulseReading? { isLive ? meter.latest : nil }
 
     // MARK: Playing
@@ -47,8 +50,8 @@ final class Game {
     func start() {
         step = .calm
         calmFailed = false
-        measure(until: { $1 >= Double(Self.calmSeconds) }) { [self] finished in
-            if finished, let calm = meter.log.result(seconds: Self.calmSeconds).calmBPM {
+        measure(until: { $0.calmBPM(at: $1) != nil || $1 >= Self.calmLimit }) { [self] finished in
+            if finished, let calm = meter.log.calmBPM(at: meter.elapsed) {
                 round = Round(date: .now, calmBPM: calm)
                 step = .calmDone
             } else {

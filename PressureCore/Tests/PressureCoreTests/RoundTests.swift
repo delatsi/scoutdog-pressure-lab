@@ -111,40 +111,49 @@ struct SettledPulseTests {
         return log
     }
 
-    @Test("five good readings in a row give their median")
-    func settled() {
-        #expect(log([(13, 80, true), (14, 84, true), (15, 82, true), (16, 83, true), (17, 90, true)]).settledBPM(at: 17) == 83)
-        #expect(log([(13, 80, true), (14, 84, true), (15, 82, true), (16, 83, true)]).settledBPM(at: 16) == nil)
+    @Test("three good readings in a row settle on the middle one")
+    func settles() {
+        #expect(log([(13, 80, true), (14, 84, true), (15, 82, true)]).settledBPM(at: 15) == 82)
+        #expect(log([(13, 80, true), (14, 84, true)]).settledBPM(at: 14) == nil)
     }
 
-    @Test("a bad reading among the last five means it has not settled")
-    func interrupted() {
+    @Test("one poor reading starts the three again")
+    func poorReading() {
         #expect(log([(13, 80, true), (14, 84, true), (15, 82, false), (16, 83, true), (17, 90, true)]).settledBPM(at: 17) == nil)
     }
 
     @Test("readings from the warm-up do not count")
     func warmUp() {
-        #expect(log([(8, 80, true), (9, 84, true), (13, 82, true), (14, 83, true), (15, 90, true)]).settledBPM(at: 15) == nil)
+        #expect(log([(11, 84, true), (13, 82, true), (14, 83, true)]).settledBPM(at: 14) == nil)
     }
 
-    @Test("old readings do not count once the camera has lost the golfer")
+    @Test("a pulse that has gone quiet is not the pulse now")
     func stale() {
-        let r = log([(13, 80, true), (14, 84, true), (15, 82, true), (16, 83, true), (17, 90, true)])
+        let r = log([(15, 82, true), (16, 83, true), (17, 90, true)])
         #expect(r.settledBPM(at: 19) == 83)
         #expect(r.settledBPM(at: 19.5) == nil)
     }
 
-    @Test("a gap in the middle means it has not settled")
+    @Test("three readings with a dropout between them are not three in a row")
     func gap() {
-        #expect(log([(13, 80, true), (14, 84, true), (20, 82, true), (21, 83, true), (22, 90, true)]).settledBPM(at: 22) == nil)
+        #expect(log([(13, 80, true), (20, 82, true), (21, 83, true)]).settledBPM(at: 21) == nil)
     }
 
-    @Test("the calm reading needs a usable pulse at least half the time")
+    @Test("calm is the median of ten good readings, however late they come")
     func calm() {
-        let good = log((12...30).map { (Double($0), 70, true) }).result(seconds: 30)
-        let poor = log((25...30).map { (Double($0), 70, true) }).result(seconds: 30)
-        #expect(good.calmBPM == 70)
-        #expect(poor.calmBPM == nil)
+        let late = (0..<10).map { (Double(50 + $0), Double(66 + $0), true) }
+        #expect(log(late).calmBPM(at: 59) == 71)
+        #expect(log(Array(late.dropLast())).calmBPM(at: 58) == nil)
+    }
+
+    @Test("a poor reading among them does not start calm again, but old ones run out")
+    func calmDropouts() {
+        var some = (0..<10).map { (Double(20 + $0), 70.0, true) }
+        some.insert((24.5, 99, false), at: 5)
+        #expect(log(some).calmBPM(at: 29) == 70)
+        #expect(log(some).goodReadings(at: 29) == 10)
+        #expect(log(some).calmBPM(at: 36) == nil)
+        #expect(log([(5, 70, true), (13, 70, true)]).goodReadings(at: 13) == 1)
     }
 }
 

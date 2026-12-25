@@ -4,7 +4,7 @@ Approved 2026-12-24.
 
 **Goal:** make 10 putts in a row. A miss sends you back to zero.
 
-1. **Calm reading.** About 30 seconds facing the phone, before the first putt.
+1. **Calm reading.** Facing the phone before the first putt, until there are 10 good readings, for up to 75 seconds.
 2. **Before each putt,** face the phone. It shows the stakes ("Putt 8 of 10. Miss and you lose 7.") and how far your pulse is above calm.
 3. **Putt.** The camera is off.
 4. **Tap MADE or MISSED.** The streak grows, or drops to zero.
