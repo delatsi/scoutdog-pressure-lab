@@ -35,6 +35,7 @@ final class PulseMeter {
         sdk.config.imageOutputEnabled = true
         // On by default in the SDK; nothing here needs it.
         sdk.config.enableTelemetry = false
+        trace("LOGGING ON")
     }
 
     var latest: PulseReading? { log.readings.last }
@@ -60,7 +61,9 @@ final class PulseMeter {
         #if targetEnvironment(simulator)
         if Simulated.isOn { return await simulate(until: done) }
         #endif
+        trace("START")
         let finished = await run(until: done)
+        trace("END finished=\(finished) readings=\(log.readings.count) \(problem ?? "")")
         // Also stops, and leaves nothing behind for the next reading to pick up.
         try? await sdk.reset()
         return finished
@@ -83,6 +86,11 @@ final class PulseMeter {
             guard await pause() else { return false }
         }
         let began = ContinuousClock.now
+        let every = EveryValue(of: { [sdk] in sdk.metrics?.cardio.pulseRate ?? [] }) { [weak self] pulses in
+            for pulse in pulses where pulse.timestamp > 0 { self?.take(pulse) }
+        }
+        every.start()
+        defer { every.stop() }
         while !done(log, elapsed) {
             guard await pause() else { return false }
             if sdk.processingStatus != .running {
@@ -97,22 +105,26 @@ final class PulseMeter {
                 isPlaced: isPlaced || log.readings.last?.isUsable == true
             )
             if let status { statuses.add(status.hint, isTrouble: status.code != .ok) }
-            let before = log.readings.count
-            for pulse in sdk.metrics?.cardio.pulseRate ?? [] where pulse.timestamp > 0 {
-                log.add(
-                    timestamp: pulse.timestamp, at: elapsed, bpm: Double(pulse.value),
-                    confidence: Double(pulse.confidence), stable: pulse.stable
-                )
+            if Int(waited * 10) % 20 == 0 {
+                trace("STATE waited=\(Int(waited)) t=\(Int(elapsed)) readings=\(log.readings.count) \(status?.hint ?? "no status")")
             }
-            #if DEBUG
-            // `-logReadings YES` prints to a connected Mac. Nothing is stored.
-            if UserDefaults.standard.bool(forKey: "logReadings"), log.readings.count > before, let r = log.readings.last {
-                print("READING waited=\(Int(waited)) t=\(Int(elapsed)) bpm=\(Int(r.bpm)) conf=\(Int(r.confidence)) stable=\(r.stable) status=\(status.map { "\($0.code)" } ?? "none")")
-                fflush(stdout)
-            }
-            #endif
         }
         return true
+    }
+
+    private func take(_ pulse: MeasurementWithConfidence) {
+        log.add(
+            timestamp: pulse.timestamp, at: elapsed, bpm: Double(pulse.value),
+            confidence: Double(pulse.confidence), stable: pulse.stable
+        )
+        trace("READING t=\(Int(elapsed)) bpm=\(Int(pulse.value.rounded())) conf=\(Int(pulse.confidence)) stable=\(pulse.stable) \(sdk.validationStatus?.hint ?? "")")
+    }
+
+    /// `-logReadings YES` prints to a connected Mac, in debug builds. Nothing is stored.
+    private func trace(_ line: @autoclosure () -> String) {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "logReadings") { fputs(line() + "\n", stderr) }
+        #endif
     }
 
     /// Reports whether the reading is still wanted.
