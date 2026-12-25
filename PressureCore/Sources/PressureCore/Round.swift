@@ -6,6 +6,8 @@ public struct Putt: Codable, Equatable, Sendable {
     public let bpm: Double?
     /// The streak a miss would have cost.
     public let stake: Int
+    /// When the pulse was read. Nil on putts saved before this was kept.
+    public let readAt: Date?
 }
 
 /// How a pulse compares with the golfer's own calm one. Walking raises a pulse
@@ -54,9 +56,9 @@ public struct Round: Codable, Equatable, Identifiable, Sendable {
         }
     }
 
-    public mutating func record(made: Bool, bpm: Double?) {
+    public mutating func record(made: Bool, bpm: Double?, readAt: Date? = nil) {
         guard !isWon else { return }
-        putts.append(Putt(made: made, bpm: bpm, stake: streak))
+        putts.append(Putt(made: made, bpm: bpm, stake: streak, readAt: readAt))
     }
 
     /// Takes back the last tap.

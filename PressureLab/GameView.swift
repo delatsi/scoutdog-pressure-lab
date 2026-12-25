@@ -29,13 +29,16 @@ struct GameView: View {
 
     private var playing: some View {
         GeometryReader { space in
+            // A phone on its side, or a folding one opened: camera and words side by side.
+            let isWide = space.size.width > space.size.height
+            let camera = isWide ? min(620, space.size.height - 32) : min(460, space.size.height * 0.54)
             ScrollView {
                 VStack(spacing: 14) {
                     switch game.step {
-                    case .calm: calm(space.size.height)
+                    case .calm: calm(camera, isWide)
                     case .calmDone: calmDone
-                    case .reading: reading(space.size.height)
-                    case .putting(let bpm): putting(bpm)
+                    case .reading: reading(camera, isWide)
+                    case .putting(let bpm): putting(bpm, isWide)
                     default: EmptyView()
                     }
                     if let problem = game.saveProblem { Text(problem).foregroundStyle(Look.hot) }
@@ -43,7 +46,7 @@ struct GameView: View {
                 .foregroundStyle(Look.cream)
                 .multilineTextAlignment(.center)
                 .padding()
-                .frame(maxWidth: 560)
+                .frame(maxWidth: isWide ? 1100 : 560)
                 .frame(maxWidth: .infinity, minHeight: space.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -51,24 +54,47 @@ struct GameView: View {
         .background(Look.green.ignoresSafeArea())
     }
 
+    /// Top, camera, bottom in a column, or the camera beside the other two.
+    @ViewBuilder private func arranged(
+        _ isWide: Bool, @ViewBuilder top: () -> some View, @ViewBuilder camera: () -> some View,
+        @ViewBuilder bottom: () -> some View
+    ) -> some View {
+        if isWide {
+            HStack(spacing: 28) {
+                camera().frame(maxWidth: .infinity)
+                VStack(spacing: 14) { top(); bottom() }.frame(maxWidth: .infinity)
+            }
+        } else {
+            top()
+            camera()
+            bottom()
+        }
+    }
+
     // MARK: Calm reading
 
-    @ViewBuilder private func calm(_ height: CGFloat) -> some View {
-        Text("Find your calm").font(.largeTitle.bold())
+    @ViewBuilder private func calm(_ height: CGFloat, _ isWide: Bool) -> some View {
         if game.calmFailed {
+            Text("Find your calm").font(.largeTitle.bold())
             Text(game.meter.problem ?? "The camera could not get a steady pulse. Face a bright, even light, take off a hat or glasses, and stay still.")
                 .font(.title3)
             Button("Try again") { game.start() }.buttonStyle(BigButton())
             Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
+            Button("Cancel") { game.goHome() }.padding(8)
         } else {
-            Text("Fit your head and shoulders to the outline, then stay still.").font(.title3)
-            CameraPanel(game: game, pace: .unknown, height: min(460, height * 0.54))
-            Text(calmProgress).font(.title2.bold()).monospacedDigit()
-            if game.waited >= Game.skipSeconds {
-                Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
+            arranged(isWide) {
+                Text("Find your calm").font(.largeTitle.bold())
+                Text("Fit your head and shoulders to the outline, then stay still.").font(.title3)
+            } camera: {
+                CameraPanel(game: game, pace: .unknown, height: height, isWide: isWide)
+            } bottom: {
+                Text(calmProgress).font(.title2.bold()).monospacedDigit()
+                if game.waited >= Game.skipSeconds {
+                    Button("Play without a calm reading") { game.playWithoutCalm() }.padding(8)
+                }
+                Button("Cancel") { game.goHome() }.padding(8)
             }
         }
-        Button("Cancel") { game.goHome() }.padding(8)
     }
 
     private var calmProgress: String {
@@ -89,43 +115,62 @@ struct GameView: View {
 
     // MARK: Before a putt
 
-    @ViewBuilder private func reading(_ height: CGFloat) -> some View {
+    private func reading(_ height: CGFloat, _ isWide: Bool) -> some View {
+        arranged(isWide) {
+            lastPutt
+            stakes
+        } camera: {
+            CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: height, isWide: isWide)
+        } bottom: {
+            if !game.isMeasuring {
+                if let problem = game.meter.problem { Text(problem) }
+                Button("Read my pulse") { game.readPulse() }.buttonStyle(BigButton())
+            }
+            if game.canSkip {
+                Button("Putt without a reading") { game.skipReading() }
+                    .buttonStyle(BigButton(color: Look.cream.opacity(0.85), height: 52))
+            }
+            roundControls
+        }
+    }
+
+    @ViewBuilder private var lastPutt: some View {
         if let last = game.round.putts.last {
             Text(last.made ? "MADE IT" : last.stake > 0 ? "MISSED. BACK TO ZERO." : "MISSED. GO AGAIN.")
                 .font(.headline)
                 .foregroundStyle(last.made ? Look.calm : Look.hot)
         }
-        stakes
-        CameraPanel(game: game, pace: game.livePulse.map { $0.isUsable ? game.round.pace(at: $0.bpm) : .unknown } ?? .unknown, height: min(460, height * 0.54))
-        if !game.isMeasuring {
-            if let problem = game.meter.problem { Text(problem) }
-            Button("Read my pulse") { game.readPulse() }.buttonStyle(BigButton())
-        }
-        if game.canSkip {
-            Button("Putt without a reading") { game.skipReading() }
-                .buttonStyle(BigButton(color: Look.cream.opacity(0.85), height: 52))
-        }
-        roundControls
     }
 
     // MARK: The putt
 
-    @ViewBuilder private func putting(_ bpm: Double?) -> some View {
-        stakes
+    private func putting(_ bpm: Double?, _ isWide: Bool) -> some View {
+        arranged(isWide) {
+            EmptyView()
+        } camera: {
+            VStack(spacing: 14) {
+                stakes
+                number(bpm, isWide)
+            }
+        } bottom: {
+            Text("Go putt. Then tap what happened.").font(.title3)
+            HStack(spacing: 14) {
+                Button("MISSED") { game.record(made: false) }.buttonStyle(BigButton(color: Look.hot, height: 130))
+                Button("MADE") { game.record(made: true) }.buttonStyle(BigButton(color: Look.calm, height: 130))
+            }
+            roundControls
+        }
+    }
+
+    private func number(_ bpm: Double?, _ isWide: Bool) -> some View {
         VStack(spacing: 0) {
             Text(bpm.map { "\(Int($0.rounded()))" } ?? "--")
-                .font(.system(size: 120, weight: .heavy, design: .rounded))
+                .font(.system(size: isWide ? 96 : 120, weight: .heavy, design: .rounded))
                 .monospacedDigit()
             Text(paceText(bpm)).font(.title.bold())
         }
         .foregroundStyle(Look.color(game.round.pace(at: bpm)))
         .accessibilityElement(children: .combine)
-        Text("Go putt. Then tap what happened.").font(.title3)
-        HStack(spacing: 14) {
-            Button("MISSED") { game.record(made: false) }.buttonStyle(BigButton(color: Look.hot, height: 130))
-            Button("MADE") { game.record(made: true) }.buttonStyle(BigButton(color: Look.calm, height: 130))
-        }
-        roundControls
     }
 
     private func paceText(_ bpm: Double?) -> String {
@@ -181,10 +226,11 @@ struct CameraPanel: View {
     let game: Game
     let pace: Pace
     let height: CGFloat
+    var isWide = false
 
     var body: some View {
         VStack(spacing: 6) {
-            FramedCamera(meter: game.meter, isOn: game.isLive)
+            FramedCamera(meter: game.meter, isOn: game.isLive, isWide: isWide)
             HStack(spacing: 14) {
                 Text(pulse).font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(Look.color(pace))

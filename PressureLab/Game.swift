@@ -31,6 +31,8 @@ final class Game {
     private(set) var saveProblem: String?
     /// The meter's numbers belong to this reading, not the one winding down.
     private(set) var isLive = false
+    /// When the pulse now on screen was read.
+    private var readAt: Date?
     private var turn = 0
     private var work: Task<Void, Never>?
     private let store = RoundStore(file: .applicationSupportDirectory.appending(path: "Rounds/rounds.json"))
@@ -70,6 +72,7 @@ final class Game {
         step = .reading
         measure(until: { $0.settledBPM(at: $1) != nil }) { [self] finished in
             guard finished, let bpm = meter.log.settledBPM(at: meter.elapsed) else { return }
+            readAt = .now
             step = .putting(bpm: bpm)
         }
     }
@@ -77,12 +80,13 @@ final class Game {
     func skipReading() {
         guard canSkip else { return }
         work?.cancel()
+        readAt = nil
         step = .putting(bpm: nil)
     }
 
     func record(made: Bool) {
         guard case .putting(let bpm) = step else { return }
-        round.record(made: made, bpm: bpm)
+        round.record(made: made, bpm: bpm, readAt: readAt)
         save()
         if round.isWon { step = .summary } else { readPulse() }
     }
@@ -92,6 +96,7 @@ final class Game {
         guard let putt = round.undo() else { return }
         work?.cancel()
         if round.putts.isEmpty { attempt { try store.delete(round.id) } } else { save() }
+        readAt = putt.readAt
         step = .putting(bpm: putt.bpm)
     }
 

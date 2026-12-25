@@ -32,6 +32,7 @@ struct RoundSummary: View {
                     }
                 }
                 nerves
+                WatchComparison(round: round)
                 Text("Elevated means \(Round.elevatedBPM) or more beats above your calm pulse. Walking and bending raise it too, not only nerves.")
                     .font(.footnote).opacity(0.75)
                 if let game {

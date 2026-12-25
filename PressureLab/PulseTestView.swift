@@ -5,6 +5,7 @@ struct PulseTestView: View {
     @State private var test = PulseTest()
     @State private var position = Position.facing
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
         List {
@@ -60,7 +61,7 @@ struct PulseTestView: View {
             .frame(minHeight: 64)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 400)
+        .frame(height: height == .compact ? 270 : 400)
     }
 
     private var pulseText: String {
@@ -80,6 +81,7 @@ private struct RunRow: View {
     let run: TestRun
     let setWatch: (Double?) -> Void
     @State private var watch = ""
+    @State private var watchProblem: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -99,6 +101,20 @@ private struct RunRow: View {
                     .onChange(of: watch) { _, text in setWatch(Double(text)) }
             }
             .font(.subheadline)
+            if WatchHealth.isAvailable {
+                Button("Get it from Health") { Task { await askWatch() } }.font(.subheadline).buttonStyle(.borderless)
+            }
+            if let watchProblem { Text(watchProblem).font(.footnote).foregroundStyle(.secondary) }
+        }
+    }
+
+    private func askWatch() async {
+        do {
+            let median = try await WatchHealth.pulses(in: run.time).medianBPM
+            if let median { watch = "\(Int(median.rounded()))" }
+            watchProblem = median == nil ? WatchHealth.emptyMessage : nil
+        } catch {
+            watchProblem = "Health could not be read. \(error.localizedDescription)"
         }
     }
 

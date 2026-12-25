@@ -22,6 +22,7 @@ enum Position: String, CaseIterable, Identifiable {
 struct TestRun: Identifiable {
     let id = UUID()
     let position: Position
+    let time: DateInterval
     let result: PulseResult
     let troubles: [StatusTally.Trouble]
     var watchBPM: Double?
@@ -40,9 +41,10 @@ final class PulseTest {
     func start(_ position: Position) {
         guard !isRunning else { return }
         isRunning = true
+        let began = Date.now
         work = Task {
             if await meter.measure(until: { $1 >= Double(Self.seconds) }) {
-                runs.insert(TestRun(position: position, result: meter.log.result(seconds: Self.seconds),
+                runs.insert(TestRun(position: position, time: DateInterval(start: began, end: .now), result: meter.log.result(seconds: Self.seconds),
                                     troubles: meter.statuses.troubles), at: 0)
             }
             isRunning = false

@@ -1,8 +1,11 @@
 import SwiftUI
 
-/// Head and shoulders, where Presage's framing guide puts them.
+/// Head and shoulders, where Presage's framing guide puts them. In a wide picture
+/// it keeps its upright shape, in the middle.
 struct GolferOutline: Shape {
-    func path(in rect: CGRect) -> Path {
+    func path(in full: CGRect) -> Path {
+        let width = min(full.width, full.height * 0.75)
+        let rect = CGRect(x: full.midX - width / 2, y: full.minY, width: width, height: full.height)
         let w = rect.width, h = rect.height
         func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * w, y: rect.minY + y * h) }
         let headHeight = min(0.34 * w * 1.32, 0.36 * h)
@@ -28,6 +31,7 @@ struct FramedCamera: View {
     let meter: PulseMeter
     let isOn: Bool
     var showsOutline = true
+    var isWide = false
 
     var body: some View {
         picture
@@ -51,7 +55,7 @@ struct FramedCamera: View {
         if isOn, let image = meter.sdk.imageOutput {
             Image(uiImage: image).resizable().scaledToFit().accessibilityHidden(true)
         } else {
-            Look.panel.aspectRatio(3 / 4, contentMode: .fit)
+            Look.panel.aspectRatio(isWide ? 4 / 3 : 3 / 4, contentMode: .fit)
         }
     }
 }

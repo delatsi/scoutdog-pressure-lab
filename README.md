@@ -15,7 +15,7 @@ see whether you putt better calm or elevated. The rules are in
 2. `cp Secrets.example.xcconfig Secrets.xcconfig` and put the key in it. Git ignores that file.
 3. Open `PressureLab.xcodeproj` in Xcode, choose your own signing team, and run on an iPhone with iOS 17 or later.
 
-Stand the phone at about face height in even light, about arm's length away. Fit
+Upright or on its side both work. Stand the phone at about face height in even light, about arm's length away. Fit
 your head and shoulders to the outline; it turns green when the SDK is happy
 with your position, and the timer starts then. Stay still while it reads.
 
@@ -30,12 +30,13 @@ Logic tests: `cd PressureCore && swift test`
 `PressureLab/PulseMeter.swift` is the only file that talks to SmartSpectra. It
 asks for `.pulseRate`, waits out the 12-second warm-up, and passes on readings.
 `PressureCore` decides which are good enough: stable, at least 40 confidence,
-within the rated 40 to 110 BPM, five in a row. Otherwise the putt says "no
+within the rated 40 to 110 BPM, three in a row. Otherwise the putt says "no
 reading".
 
 ## Consent and data
 
 - **Consent:** the camera is off until you tap Start and allow it. It comes on for the calm reading and before each putt, and is off while you putt.
+- **Apple Watch, if you ask:** Compare on the summary, or "Get it from Health" in the camera test, reads heart rate from Apple Health after you allow it. The watch's numbers are shown and not saved.
 - **Storage:** scores, pulse numbers and your nerves rating are saved in one file on the phone, left out of backups. No video is saved.
 - **Sharing:** the app sends none of it anywhere. The SDK measures on the phone and contacts Presage to check the API key. Its optional telemetry is turned off.
 - **Keeping and deleting:** rounds stay until you delete them, one at a time or all at once from the home screen, or delete the app.
