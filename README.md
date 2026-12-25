@@ -16,7 +16,9 @@ as the streak grew. The rules are in
 2. `cp Secrets.example.xcconfig Secrets.xcconfig` and put the key in it. Git ignores that file.
 3. Open `PressureLab.xcodeproj` in Xcode, choose your own signing team, and run on an iPhone with iOS 17 or later.
 
-Upright or on its side both work. Stand the phone at about face height in even light, about arm's length away. Fit
+Stand the phone upright at about face height in even light, about arm's length
+away. (The screens also fit landscape and a foldable, but a pulse reading has only
+been tried upright.) A hat, glasses or poor light can make it harder to read. Fit
 your head and shoulders to the outline; it turns green when the SDK is happy
 with your position, and the timer starts then. Stay still while it reads.
 
