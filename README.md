@@ -53,3 +53,11 @@ Built for the [Presage challenge on DEV](https://dev.to/challenges/presage-2026-
 ScoutDog is an existing golf project; this game is new and shares no code with
 it. The code was written with Claude Code. Pulse readings come from Presage's
 SmartSpectra SDK.
+
+## License
+
+Free to use, change and share for noncommercial purposes, under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it or using it
+commercially needs separate permission. The license doesn't cover the ScoutDog
+name, logo or app icon as branding for another app; see [NOTICE](NOTICE).
+Presage's SDK has its own terms.
