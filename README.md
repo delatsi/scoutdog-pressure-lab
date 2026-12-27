@@ -46,3 +46,10 @@ reading".
 
 For fun and general wellness only, not medical use. A pulse rises from walking
 and bending as well as nerves, so the app says "elevated" and not "nervous".
+
+## Credits
+
+Built for the [Presage challenge on DEV](https://dev.to/challenges/presage-2026-12-09).
+ScoutDog is an existing golf project; this game is new and shares no code with
+it. The code was written with Claude Code. Pulse readings come from Presage's
+SmartSpectra SDK.
